@@ -39,6 +39,9 @@ public final class StarShaders {
     /** 程序 id → 已加载的着色器。启动时被 {@link #onRegisterShaders} 填满。 */
     private static final Map<ResourceLocation, ShaderInstance> PROGRAMS = new HashMap<>();
 
+    /** 最朴素的一份程序：只把顶点色画出来，不采贴图、不管光照。给天上那道裂缝的底色用。 */
+    private static final ResourceLocation ID_SOLID = new ResourceLocation(Silverstar.MODID, "star_solid");
+
     private StarShaders() {
     }
 
@@ -60,6 +63,11 @@ public final class StarShaders {
     /** 完美次元斩额外斩出的那几刀用的深蓝 cosmic。 */
     public static ShaderInstance arcBlue() {
         return PROGRAMS.get(ID_ARC_BLUE);
+    }
+
+    /** 纯顶点色那套程序（裂缝的深蓝底）。 */
+    public static ShaderInstance solid() {
+        return PROGRAMS.get(ID_SOLID);
     }
 
     /**
@@ -111,6 +119,15 @@ public final class StarShaders {
      */
     public static void updateArm(float time, StarRender palette) {
         applySteady(StarSlot.ARM, time, palette);
+    }
+
+    /**
+     * 刷新天上那道裂缝里的星河。
+     *
+     * <p>它有自己的程序（{@link StarSlot#SKY}），所以刀光每帧改 opacity 不会把这道缝写没了。</p>
+     */
+    public static void updateSky(float time, StarRender palette) {
+        applySteady(StarSlot.SKY, time, palette);
     }
 
     /**
@@ -229,6 +246,23 @@ public final class StarShaders {
         }
         register(event, ID_DIM);
         register(event, ID_ARC_BLUE);
+        registerSolid(event);
+    }
+
+    /**
+     * 纯色那份程序的顶点格式不一样（只有位置和颜色），不能走 {@link #register}，
+     * 否则按 BLOCK 解析会读越界。
+     */
+    private static void registerSolid(RegisterShadersEvent event) {
+        try {
+            event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(), ID_SOLID,
+                            DefaultVertexFormat.POSITION_COLOR),
+                    shader -> PROGRAMS.put(ID_SOLID, shader)
+            );
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to load shader " + ID_SOLID, e);
+        }
     }
 
     private static ResourceLocation idOf(StarSlot slot) {

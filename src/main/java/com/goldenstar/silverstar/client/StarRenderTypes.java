@@ -60,6 +60,30 @@ public final class StarRenderTypes {
     }
 
     /**
+     * 天上那道裂缝的底色：纯顶点色、不采贴图、不测深度。
+     *
+     * <p>为什么不用原版现成的 {@code entityTranslucentEmissive}：在这个时机（{@code AFTER_LEVEL}）
+     * 原版那几种实体材质实测一颗像素都落不下来，只有 {@code debugQuads} 能画——干脆自己写一份
+     * 最简程序，跟星空那几层走同一套（这套路径是验证过能画的）。</p>
+     */
+    public static RenderType skyVoid() {
+        return CACHE.computeIfAbsent("sky_void", key -> RenderType.create(
+                "silverstar_stars_sky_void",
+                DefaultVertexFormat.POSITION_COLOR,
+                VertexFormat.Mode.TRIANGLES,
+                4096,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(StarShaders::solid))
+                        .setTransparencyState(TRANSLUCENT)
+                        .setDepthTestState(LEQUAL_DEPTH)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)));
+    }
+
+    /**
      * 按槽位的混合方式造一个 RenderType。
      *
      * <p>缓冲区和图元类型是踩过坑的地方，注释留在下面各处。</p>
