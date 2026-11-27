@@ -52,7 +52,8 @@ public final class SkyRift {
      * 游戏里下沿就不会往下跌。</p>
      */
     private static final float UP_DEG = 8.0F;
-    private static final float SAG_DEG = 3.0F;
+    /** 下沿：正数往下塌，负数往上鼓。现在是 -1.2 —— 一条几乎平的、中间极轻上鼓的底边。 */
+    private static final float SAG_DEG = -1.2F;
     /**
      * 边线本身在流动：8 个小波浪，幅度 ±0.75°，一个波走完整条边约 8 秒。
      *
