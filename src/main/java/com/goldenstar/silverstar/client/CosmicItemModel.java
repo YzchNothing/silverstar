@@ -58,8 +58,9 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
         List<BakedQuad> quads = originalModel.getQuads(null, null, RandomSource.create(42L),
                 ModelData.EMPTY, null);
         return List.of(
-                new Layer(originalModel, quads, CosmicItemRender.bodyType()),
-                new Layer(originalModel, remap(quads, 1.06F, 0.016F, 2.10F), CosmicItemRender.glowType()));
+                originalModel,
+                new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.cosmicType()),
+                new Layer(originalModel, remap(quads, 1.10F, 0.020F, 2.20F), CosmicItemRender.glowType()));
     }
 
     /**

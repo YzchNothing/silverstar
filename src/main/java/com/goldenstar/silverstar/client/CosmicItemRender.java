@@ -36,6 +36,10 @@ public final class CosmicItemRender {
     public static final ResourceLocation MASK =
             new ResourceLocation(Silverstar.MODID, "textures/item/cosmic_demo_mask.png");
 
+    /** 星点图集：16×64，竖排 4 颗（四角星 / 细十字 / 六角星 / 方点），alpha 是形状。 */
+    public static final ResourceLocation STARS =
+            new ResourceLocation(Silverstar.MODID, "textures/item/cosmic_stars.png");
+
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger("silverstar/cosmic_item");
 
@@ -51,6 +55,7 @@ public final class CosmicItemRender {
     private static final float[] GLOW_TINT = {0.62F, 0.86F, 1.0F, 1.0F};
 
     private static RenderType bodyType;
+    private static RenderType cosmicType;
     private static RenderType glowType;
 
     private CosmicItemRender() {
@@ -142,6 +147,36 @@ public final class CosmicItemRender {
                             .createCompositeState(false));
         }
         return bodyType;
+    }
+
+    /**
+     * 星屑层：两张贴图一起交给着色器——单元 0 是遮罩（决定形状），单元 1 是星点图集。
+     *
+     * <p>{@code MultiTextureStateShard} 就是干这个的：按 add 的顺序绑到 0、1… 号单元，
+     * 每次提交这一层时自动绑好，不用每帧手动 {@code setShaderTexture}。</p>
+     */
+    public static RenderType cosmicType() {
+        if (cosmicType == null) {
+            cosmicType = RenderType.create(
+                    "silverstar_cosmic_item_cosmic",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    8192,
+                    true,
+                    false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(new RenderStateShard.ShaderStateShard(() -> nebula))
+                            .setTextureState(RenderStateShard.MultiTextureStateShard.builder()
+                                    .add(MASK, false, false)
+                                    .add(STARS, false, false)
+                                    .build())
+                            .setTransparencyState(ADDITIVE)
+                            .setDepthTestState(LEQUAL_DEPTH)
+                            .setCullState(NO_CULL)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false));
+        }
+        return cosmicType;
     }
 
     public static RenderType glowType() {

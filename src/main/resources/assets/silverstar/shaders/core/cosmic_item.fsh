@@ -1,83 +1,94 @@
 #version 150
 
-// 剑身本体 + 油膜彩虹。
-// 这一层是**替代**原版贴图那一层来画的：Sampler0 就是原版物品图集，
-// 所以先用它拿到钻石剑原本的颜色与轮廓，再把彩虹流光混进去。
-// 形状因此天然与原版一致，不需要额外的遮罩，也不会有深度打架的问题。
-//
-// 物品坐标是 0~1 的方块空间，剑身沿 (x+y) 那条对角线躺着：
-// 沿剑方向用 along = (x+y)/2，横向距离用 across = x-y。
+// 剑身里的「星屑」——学着把一层层小星贴在刀面上堆出乱码感。
+// 关键点有三个：
+//  1) 每层都把 UV 乘一个 scale，再<b>乘 TILES 切小格</b>，一格一颗星——所以看起来是细碎的符号，
+//     而不是几块大方块（大方块就是"马赛克"那种难看的做法）。
+//  2) 每格用哈希挑一颗星（4 种字形）、随机转 90 度、随机半边翻转、随机亮灭，
+//     相邻两层 scale 不同，叠起来才不像规则网格。
+//  3) 颜色按层号 + 时间走彩虹色相，最后统一乘遮罩 alpha——形状交给遮罩，颜色交给着色器。
 
-uniform sampler2D Sampler0;
-
-uniform vec4  ColorModulator;
+uniform sampler2D Sampler0;   // 遮罩：剑身剪影
+uniform sampler2D Sampler1;   // 星点图集：16x64，竖排 4 颗
+uniform vec4 ColorModulator;
 uniform float time;
 uniform float opacity;
-uniform vec4  tint;
+uniform vec3 tint;
 
+in float vertexDistance;
 in vec4 vertexColor;
 in vec2 texCoord0;
 in vec3 fPos;
-in vec3 mPos;
 
 out vec4 fragColor;
 
-float hash31(vec3 p) {
-    p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+const int LAYERS = 12;
+const float TILES = 16.0;    // 每格再切成 16x16，格子越细越像"屑"
+const float GLYPHS = 4.0;    // 星点图集里有几颗
+
+float hash11(float p) {
+    p = fract(p * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
 }
 
-float noise3(vec3 x) {
-    vec3 i = floor(x);
-    vec3 f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(mix(hash31(i + vec3(0.0, 0.0, 0.0)), hash31(i + vec3(1.0, 0.0, 0.0)), f.x),
-            mix(hash31(i + vec3(0.0, 1.0, 0.0)), hash31(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-        mix(mix(hash31(i + vec3(0.0, 0.0, 1.0)), hash31(i + vec3(1.0, 0.0, 1.0)), f.x),
-            mix(hash31(i + vec3(0.0, 1.0, 1.0)), hash31(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
-        f.z);
+vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
 }
 
 vec3 hsv2rgb(vec3 c) {
-    vec3 k = clamp(abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-    return c.z * mix(vec3(1.0), k, c.y);
+    vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
 }
 
 void main() {
-    vec4 base = texture(Sampler0, texCoord0) * vertexColor;
-    if (base.a < 0.05) {
-        discard;
+    vec4 mask = texture(Sampler0, texCoord0);
+    vec2 uv = texCoord0;
+
+    vec3 bg = vec3(0.045, 0.055, 0.105);   // 暗底：星屑浮在上面
+    vec3 acc = vec3(0.0);
+    vec2 dir = normalize(vec2(0.25, 1.0)); // 整体斜着往一个方向流
+
+    for (int i = 0; i < LAYERS; i++) {
+        float fi = float(i);
+        float seed = fi * 27.0 + 11.0;
+        float speed = 0.006 + hash11(seed) * 0.010;
+        float scale = 10.0 + fi * 5.0;        // 每层疏密不同
+        vec2 off = hash22(vec2(seed, 3.7)) * 10.0;
+
+        vec2 uvL = uv * scale + off + dir * time * speed;
+        vec2 sub = floor(uvL * TILES);
+        vec2 f = fract(uvL * TILES);
+
+        vec2 cell = sub + vec2(seed, seed * 1.7);
+        float r0 = hash22(cell).x;
+        float glyph = floor(r0 * GLYPHS);
+        float rot = floor(hash22(cell * 1.31).y * 4.0);
+
+        vec2 g = f;
+        if (rot > 2.5)      { g = vec2(1.0 - f.y, f.x); }
+        else if (rot > 1.5) { g = vec2(1.0 - f.x, 1.0 - f.y); }
+        else if (rot > 0.5) { g = vec2(f.y, 1.0 - f.x); }
+
+        float s = texture(Sampler1, vec2(g.x, (glyph + g.y) / GLYPHS)).a;
+
+        float on = step(0.45, hash22(cell * 0.77).y);
+        float layerAlpha = (fi + 1.0) / float(LAYERS);
+        float hue = fract(fi * 0.145 + time * 0.03 + r0 * 0.85);
+        vec3 starCol = hsv2rgb(vec3(hue, 0.80, 1.0));
+
+        acc += starCol * s * on * layerAlpha;
     }
 
-    float along = (mPos.x + mPos.y) * 0.5;   // 0（握把端）→ 1（刀尖）
-    float across = mPos.x - mPos.y;          // 剑身中线 = 0
+    vec3 col = bg + acc * 1.35 * tint;
+    col = col / (1.0 + max(col - 0.8, 0.0) * 1.2);   // 亮处软收口，别糊成白团
 
-    // 色相沿剑身循环，并缓慢流动；加一点噪声让它像油膜那样不完全规整
-    float wobble = 0.18 * noise3(vec3(along * 5.0, across * 5.0, time * 0.25));
-    float hue = fract(along * 2.2 + time * 0.09 + wobble);
-    vec3 rainbow = hsv2rgb(vec3(hue, 0.96, 1.0));
-
-    // 细条纹：油膜的层次感
-    float band = 0.5 + 0.5 * sin((along * 22.0 - time * 1.1) * 6.2831853);
-    rainbow *= 0.62 + 0.62 * band;
-
-    // 白芯：贴着剑身中线的一条亮带，越靠近刀尖越亮越白
-    float core = 1.0 - smoothstep(0.018, 0.080, abs(across));
-    core *= 0.50 + 0.50 * smoothstep(0.10, 0.92, along);
-
-    // 彩虹只覆盖原贴图不透明的部分；原贴图偏暗的地方保留一点底色，
-    // 这样剑的形体还看得见，不至于变成一根纯发光的棒子。
-    float coverage = 0.62 + 0.38 * smoothstep(0.06, 0.55, dot(base.rgb, vec3(0.299, 0.587, 0.114)));
-    vec3 col = mix(base.rgb, rainbow, coverage * 0.85);
-    col = mix(col, vec3(1.0), core);
-    col *= 1.0 + core * 1.7;                 // 把芯烧成白
-
-    // 边缘稍微偏冷一点，看起来像玻璃边
-    float edge = smoothstep(0.10, 0.20, abs(across));
-    col = mix(col, col * vec3(0.80, 0.95, 1.15), edge * 0.6);
-
-    float alpha = base.a * opacity * (0.85 + 0.15 * core);
-    fragColor = vec4(col * 1.05, alpha) * ColorModulator;
+    float a = mask.a * opacity;
+    if (a < 0.02) {
+        discard;
+    }
+    fragColor = vec4(col, a) * ColorModulator;
 }
