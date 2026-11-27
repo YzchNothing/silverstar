@@ -48,8 +48,8 @@ public final class SkyRift {
     /** 最宽处，从中线往上 / 往下各多少度。 */
     private static final float UP_DEG = 13.0F;
     private static final float DOWN_DEG = 10.0F;
-    /** 整条裂缝绕 Y 轴朝向哪个方位（度）。 */
-    private static final float AZIMUTH_DEG = 0.0F;
+    /** 整条裂缝绕竖轴朝向哪个方位（度）；180 = 南边那片天。 */
+    private static final float AZIMUTH_DEG = 180.0F;
     /** 分段数。 */
     private static final int SEGMENTS = 160;
     /** 星河往一个方向流动的速度（UV/秒）。 */
@@ -70,6 +70,8 @@ public final class SkyRift {
 
     @SubscribeEvent
     public static void onStage(RenderLevelStageEvent event) {
+        // 画在「整个世界画完之后」：这时天空、地形、云都在屏上了，我们只是往上面补一层。
+        // 深度测试开着但不写深度 —— 山会自然挡住它，它也不会给后面的东西挖洞。
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             return;
         }
@@ -85,6 +87,12 @@ public final class SkyRift {
         mv.pushPose();
         mv.last().pose().identity();
         mv.last().normal().identity();
+        // 顶点按「世界方位」算出来，这里把世界方向旋进相机空间——
+        // 于是它和月亮一样，永远钉在世界里的同一个方向。
+        // 不用四元数（它的正负约定害我们来回翻了几次），直接按 yaw/pitch 拼三个轴：
+        // 右 = (-cosYaw, 0, -sinYaw)、上 = (-sinYaw*sinPitch, cosPitch, cosYaw*sinPitch)、
+        // 前方 = (-sinYaw*cosPitch, -sinPitch, cosYaw*cosPitch)，相机看向 -Z 所以第三行取负。
+        mv.mulPoseMatrix(cameraToWorldInverse(event.getCamera()));
         RenderSystem.applyModelViewMatrix();
 
         RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
@@ -97,7 +105,7 @@ public final class SkyRift {
         try {
             MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
-            // ① 深蓝底：自己那份纯色程序，把天空彻底挡掉，形成一个"洞"
+            // ① 深蓝底：我们自己那份纯色程序（POSITION_COLOR + TRIANGLES），把天空彻底挡掉
             RenderType voidType = StarRenderTypes.skyVoid();
             bandSolid(buffers.getBuffer(voidType), eye, VOID_R, VOID_G, VOID_B, 0);
             buffers.endBatch(voidType);
@@ -115,6 +123,12 @@ public final class SkyRift {
                         eye.x, eye.y, eye.z, p[0], p[1], p[2],
                         StarShaders.get(StarSlot.SKY) != null);
             }
+            if (mc.level.getGameTime() % 100 == 0) {
+                LOG.info("rift tick: eye={},{},{} yaw={} pitch={}",
+                        eye.x, eye.y, eye.z,
+                        mc.player == null ? 0 : mc.player.getYRot(),
+                        mc.player == null ? 0 : mc.player.getXRot());
+            }
         } catch (Throwable failure) {
             // 画不出来也不能连累整帧
             if (!loggedFail) {
@@ -123,6 +137,7 @@ public final class SkyRift {
             }
         } finally {
             RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
             RenderSystem.enableCull();
             mv.popPose();
             RenderSystem.applyModelViewMatrix();
@@ -168,6 +183,31 @@ public final class SkyRift {
         }
     }
 
+    /**
+     * 把「世界方向」变成「相机方向」的矩阵（世界 → 相机）。
+     *
+     * <p>自己按 yaw / pitch 拼，不依赖四元数——它的正负约定在不同地方不一样，
+     * 之前害得上下和左右各反了一次。</p>
+     */
+    private static org.joml.Matrix4f cameraToWorldInverse(net.minecraft.client.Camera camera) {
+        float yaw = (float) Math.toRadians(camera.getYRot());
+        float pitch = (float) Math.toRadians(camera.getXRot());
+        float cy = (float) Math.cos(yaw);
+        float sy = (float) Math.sin(yaw);
+        float cp = (float) Math.cos(pitch);
+        float sp = (float) Math.sin(pitch);
+
+        org.joml.Matrix4f m = new org.joml.Matrix4f();
+        // 第 0 行：相机右方向在世界里的分量
+        m.setRow(0, new org.joml.Vector4f(-cy, 0.0F, -sy, 0.0F));
+        // 第 1 行：相机上方向
+        m.setRow(1, new org.joml.Vector4f(-sy * sp, cp, cy * sp, 0.0F));
+        // 第 2 行：-前方（相机看向 -Z）
+        m.setRow(2, new org.joml.Vector4f(sy * cp, sp, -cy * cp, 0.0F));
+        m.setRow(3, new org.joml.Vector4f(0.0F, 0.0F, 0.0F, 1.0F));
+        return m;
+    }
+
     /** 两端收尖的包络：中段一直是满的，只在两端迅速收缩。 */
     private static float envelope(float s) {
         return (float) Math.pow(Math.sin(Math.PI * s), 0.28);
@@ -181,9 +221,9 @@ public final class SkyRift {
     }
 
     /**
-     * 参数 s、方向（+1 上沿 / -1 下沿）→ 天空球上的一个点（相机相对坐标）。
+     * 参数 s、方向（+1 上沿 / -1 下沿）→ 世界里的一条方向乘半径（以眼睛为球心）。
      *
-     * @param eye 只用来把世界点换成相机相对坐标；球心永远是玩家眼睛
+     * <p>这就是它「钉在天上」的原因：这些方向不随视角变化，旋进相机空间的事交给矩阵。</p>
      */
     private static float[] onDome(float s, int side, Vec3 eye) {
         float az = (float) Math.toRadians((s - 0.5F) * SWEEP_DEG + AZIMUTH_DEG);
@@ -201,15 +241,14 @@ public final class SkyRift {
         float y = (float) Math.sin(elev) * RADIUS;
         float z = cosE * (float) Math.cos(az) * RADIUS;
 
-        // 球心是玩家眼睛 → 世界点就是相机相对点，不需要再减 eye；
-        // 传 eye 只是留个参数位，避免以后误以为是世界坐标。
         return new float[]{x, y, z};
     }
 
     /**
      * 深蓝底那一层：整条裂缝用纯色画一遍。
      *
-     * <p>图元是 TRIANGLES（我们自己造的类型），所以一个四边形要拆成两个三角形、六个顶点。</p>
+     * <p>我们自己的类型是 TRIANGLES，所以一个四边形必须拆成两个三角形、六个顶点。
+     * 之前只喂了四个，每个格子少一半三角形，屏幕上看就是一道道竖着的缝。</p>
      */
     private static void bandSolid(VertexConsumer vc, Vec3 eye, int r, int g, int b, float dy) {
         for (int i = 0; i < SEGMENTS; i++) {
@@ -220,6 +259,7 @@ public final class SkyRift {
             solidVertex(vc, r, g, b, b0[0], b0[1] + dy, b0[2]);
             solidVertex(vc, r, g, b, b1[0], b1[1] + dy, b1[2]);
             solidVertex(vc, r, g, b, t1[0], t1[1] + dy, t1[2]);
+
             solidVertex(vc, r, g, b, b0[0], b0[1] + dy, b0[2]);
             solidVertex(vc, r, g, b, t1[0], t1[1] + dy, t1[2]);
             solidVertex(vc, r, g, b, t0[0], t0[1] + dy, t0[2]);
@@ -228,7 +268,9 @@ public final class SkyRift {
 
     private static void solidVertex(VertexConsumer vc, int r, int g, int b,
                                     float x, float y, float z) {
-        vc.vertex(x, y, z).color(r, g, b, 255).endVertex();
+        vc.vertex(x, y, z).color(r, g, b, 255).uv(0.0F, 0.0F)
+                .overlayCoords(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                .uv2(0x00F000F0).normal(0.0F, 1.0F, 0.0F).endVertex();
     }
 
     /**
