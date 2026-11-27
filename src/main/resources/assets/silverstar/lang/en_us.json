@@ -1,4 +1,4 @@
-﻿{
+{
   "item.silverstar.silver_star": "Silver Star",
   "item.silverstar.silver_star.desc": "A silver blade that catches the light of the stars.",
   "item.silverstar.test_annihilation": "Annihilation (Test Blade)",
@@ -8,5 +8,6 @@
   "item.silverstar.golden_star": "GoldenStar",
   "slash_art.silverstar.ember": "Ember",
   "se.silverstar.afterglow": "Afterglow",
-  "se.silverstar.gold_shards": "Gold Shards"
+  "se.silverstar.gold_shards": "Gold Shards",
+  "item.silverstar.cosmic_demo": "Cosmic Blade (Test)"
 }

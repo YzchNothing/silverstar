@@ -1,0 +1,176 @@
+package com.goldenstar.silverstar.client;
+
+import com.goldenstar.silverstar.Silverstar;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.IOException;
+
+/**
+ * 「物品被画成宇宙刀」这套画法的客户端部分：两份额外程序 + 两个渲染类型 + 模型替换。
+ *
+ * <p>和拔刀剑那套的区别在于：那边画的是<b>特效实体</b>（模型 + 星空），这里画的是<b>一件普通物品</b>。
+ * 物品最终由 {@code ItemRenderer} 按 {@link net.minecraft.client.resources.model.BakedModel#getRenderPasses}
+ * 逐层提交，所以只要我们的模型愿意返回三层、每层报一个自己的渲染类型，就能在原版管线下叠出
+ * 「本体 + 星云 + 柔光」——完全不用碰屏幕拷贝和后期。</p>
+ */
+@Mod.EventBusSubscriber(modid = Silverstar.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class CosmicItemRender {
+    /** 试验品物品 id。 */
+    private static final ResourceLocation ITEM_ID = new ResourceLocation(Silverstar.MODID, "cosmic_demo");
+
+    /** 遮罩贴图：白色 + alpha 就是剑的形状，星云只画在 alpha 里。 */
+    public static final ResourceLocation MASK =
+            new ResourceLocation(Silverstar.MODID, "textures/item/cosmic_demo_mask.png");
+
+    private static final ResourceLocation ID_NEBULA = new ResourceLocation(Silverstar.MODID, "cosmic_item");
+    private static final ResourceLocation ID_GLOW = new ResourceLocation(Silverstar.MODID, "cosmic_item_glow");
+
+    private static ShaderInstance nebula;
+    private static ShaderInstance glow;
+
+    /** 星云颜色：偏冷的天蓝，和两把刀的金/银不冲突。 */
+    private static final float[] NEBULA_TINT = {0.42F, 0.72F, 1.0F, 1.0F};
+    /** 外圈柔光的颜色：更淡一点的白蓝。 */
+    private static final float[] GLOW_TINT = {0.62F, 0.86F, 1.0F, 1.0F};
+
+    private static RenderType nebulaType;
+    private static RenderType glowType;
+
+    private CosmicItemRender() {
+    }
+
+    @SubscribeEvent
+    public static void onRegisterShaders(RegisterShadersEvent event) throws IOException {
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), ID_NEBULA,
+                DefaultVertexFormat.NEW_ENTITY), shader -> nebula = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), ID_GLOW,
+                DefaultVertexFormat.NEW_ENTITY), shader -> glow = shader);
+    }
+
+    /** 把我们的模型包进原版烘焙结果里；原版那个模型仍然留着当"本体"那一层。 */
+    @SubscribeEvent
+    public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+        // 这里的键是 ResourceLocation 的类型，但物品模型的键实际是 ModelResourceLocation，
+        // 形如 silverstar:cosmic_demo#inventory —— 所以按 id 比对，别按整串字符串猜。
+        event.getModels().replaceAll((key, original) -> {
+            if (key instanceof net.minecraft.client.resources.model.ModelResourceLocation mrl
+                    && mrl.getNamespace().equals(ITEM_ID.getNamespace())
+                    && mrl.getPath().equals(ITEM_ID.getPath())) {
+                return new CosmicItemModel(original);
+            }
+            return original;
+        });
+    }
+
+    /**
+     * 每 tick 把时间与颜色灌进两个程序。
+     *
+     * <p>uniform 是"程序级"的状态，跟程序走，不跟某一次绘制走——所以这里统一刷新即可，
+     * 画的时候不必再设。</p>
+     */
+    @Mod.EventBusSubscriber(modid = Silverstar.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+    public static final class Uniforms {
+        @SubscribeEvent
+        public static void onClientTick(TickEvent.ClientTickEvent event) {
+            if (event.phase != TickEvent.Phase.END) {
+                return;
+            }
+            float time = 0.0F;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                time = mc.level.getGameTime() + mc.getFrameTime();
+            }
+            apply(nebula, time, 1.0F, NEBULA_TINT);
+            apply(glow, time, 1.0F, GLOW_TINT);
+        }
+
+        private static void apply(ShaderInstance shader, float time, float opacity, float[] tint) {
+            if (shader == null) {
+                return;
+            }
+            shader.safeGetUniform("time").set(time);
+            shader.safeGetUniform("opacity").set(opacity);
+            shader.safeGetUniform("tint").set(tint[0], tint[1], tint[2], tint[3]);
+        }
+    }
+
+    public static RenderType nebulaType() {
+        if (nebulaType == null) {
+            nebulaType = RenderType.create(
+                    "silverstar_cosmic_item",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    2097152,
+                    true,
+                    false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(new RenderStateShard.ShaderStateShard(() -> nebula))
+                            .setTextureState(new RenderStateShard.TextureStateShard(MASK, false, false))
+                            .setTransparencyState(ADDITIVE)
+                            .setDepthTestState(LEQUAL_DEPTH)
+                            .setCullState(NO_CULL)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false));
+        }
+        return nebulaType;
+    }
+
+    public static RenderType glowType() {
+        if (glowType == null) {
+            glowType = RenderType.create(
+                    "silverstar_cosmic_item_glow",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    8192,
+                    true,
+                    false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(new RenderStateShard.ShaderStateShard(() -> glow))
+                            .setTextureState(new RenderStateShard.TextureStateShard(MASK, false, false))
+                            .setTransparencyState(ADDITIVE)
+                            .setDepthTestState(LEQUAL_DEPTH)
+                            .setCullState(NO_CULL)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false));
+        }
+        return glowType;
+    }
+
+    private static final RenderStateShard.TransparencyStateShard ADDITIVE =
+            new RenderStateShard.TransparencyStateShard("silverstar_cosmic_item_additive",
+                    () -> {
+                        RenderSystem.enableBlend();
+                        RenderSystem.blendFuncSeparate(
+                                GlStateManager.SourceFactor.SRC_ALPHA,
+                                GlStateManager.DestFactor.ONE,
+                                GlStateManager.SourceFactor.ONE,
+                                GlStateManager.DestFactor.ZERO);
+                    },
+                    () -> {
+                        RenderSystem.disableBlend();
+                        RenderSystem.defaultBlendFunc();
+                    });
+
+    private static final RenderStateShard.DepthTestStateShard LEQUAL_DEPTH =
+            new RenderStateShard.DepthTestStateShard("silverstar_cosmic_item_lequal", 515);
+
+    private static final RenderStateShard.CullStateShard NO_CULL =
+            new RenderStateShard.CullStateShard(false);
+
+    private static final RenderStateShard.WriteMaskStateShard COLOR_WRITE =
+            new RenderStateShard.WriteMaskStateShard(true, false);
+}

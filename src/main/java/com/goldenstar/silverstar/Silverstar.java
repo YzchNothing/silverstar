@@ -33,6 +33,7 @@ public class Silverstar {
         SSSlashArts.SLASH_ARTS.register(bus);
         SSComboStates.COMBO_STATES.register(bus);
         SSSpecialEffects.SPECIAL_EFFECT.register(bus);
+        com.goldenstar.silverstar.registry.SSItems.ITEMS.register(bus);
 
         // 人体动作：把「天堂陨落」登记进拔刀剑的动作表（只在装了 playerAnimator 的客户端生效）。
         bus.addListener(PlayerAnimCompat::onClientSetup);
