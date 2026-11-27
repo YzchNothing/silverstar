@@ -51,8 +51,8 @@ public final class SkyRift {
      * <p>这样摊开来看是一枚"上下不对称的叶子"：上沿是弧、下沿近乎直线，两端收成尖。
      * 游戏里下沿就不会往下跌。</p>
      */
-    private static final float UP_DEG = 6.0F;
-    private static final float SAG_DEG = 0.8F;
+    private static final float UP_DEG = 8.0F;
+    private static final float SAG_DEG = 3.0F;
     /**
      * 边线本身在流动：8 个小波浪，幅度 ±0.75°，一个波走完整条边约 8 秒。
      *
