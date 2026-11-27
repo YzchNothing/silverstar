@@ -28,6 +28,10 @@ import java.util.Map;
  * RenderType，于是金色幻影剑被画成银的。</p>
  */
 public final class StarRenderTypes {
+    /** 刀光星屑用的字形图集：10 列 × 64 高，每列竖排 4 颗星（授权自 Luoee，见 mods.toml 署名）。 */
+    public static final ResourceLocation GLYPHS =
+            new ResourceLocation(Silverstar.MODID, "textures/item/cosmic_glyphs.png");
+
     /** 只有星星、A 通道全满，给次元斩球用（形状由模型几何决定）。 */
     public static final ResourceLocation STARS_PLAIN =
             new ResourceLocation(Silverstar.MODID, "textures/misc/stars_plain.png");
@@ -55,8 +59,42 @@ public final class StarRenderTypes {
      */
     public static RenderType type(StarSlot slot, ResourceLocation sheet) {
         String program = slot.program();
+        if (slot == StarSlot.ARC) {
+            return CACHE.computeIfAbsent(program + "@" + sheet,
+                    key -> createGlyphArc(program, sheet));
+        }
         return CACHE.computeIfAbsent(program + "@" + sheet, key -> create(program, slot.kind(),
                 sheet, () -> StarShaders.get(slot)));
+    }
+
+    /**
+     * 刀光专用：比别处多绑一张字形图集。
+     *
+     * <p>星屑要“每个格子挑一颗星”，那颗星从图集里取，所以这一层同时需要两张贴图：
+     * 0 号给形状（顶点 UV 落在哪），1 号给字形（格子里的那颗星）。原版的多贴图
+     * 状态碎片正好干这件事，一次设置两个纹理单元，不用每帧手动绑。</p>
+     */
+    private static RenderType createGlyphArc(String name, ResourceLocation sheet) {
+        return RenderType.create(
+                "silverstar_stars_" + name,
+                DefaultVertexFormat.BLOCK,
+                VertexFormat.Mode.TRIANGLES,
+                2097152,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(
+                                () -> StarShaders.get(StarSlot.ARC)))
+                        .setTextureState(RenderStateShard.MultiTextureStateShard.builder()
+                                .add(sheet, false, false)
+                                .add(GLYPHS, false, false)
+                                .build())
+                        .setTransparencyState(ADDITIVE)
+                        .setDepthTestState(LEQUAL_DEPTH)
+                        .setLightmapState(LIGHTMAP)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false));
     }
 
     /**
