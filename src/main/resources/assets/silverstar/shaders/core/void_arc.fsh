@@ -146,17 +146,19 @@ void main() {
     vec3 starCol = mix(vec3(1.0, 0.86, 0.70), vec3(0.72, 0.86, 1.0), hash31(cell + 51.0));
 
     // 底色压暗：刀光的主体仍是黑，亮的是丝和星
-    vec3 col = ink * line * 1.25;
-    col += starCol * star * 1.6;
-    col += vec3(0.03, 0.05, 0.10) * 0.35;   // 一点点底光，避免纯黑
+    vec3 col = ink * line * 1.75;
+    col += starCol * star * 2.2;
+    col += ink * 0.16;                      // 一层很淡的底光，让弧本身有形
+    col += vec3(0.03, 0.05, 0.10) * 0.5;    // 一点点环境光，避免纯黑
 
     col *= tint * brightness;
 
     // 软收口，别过曝成一片白
-    col = col / (1.0 + max(col - 0.85, 0.0) * 1.7);
+    col = col / (1.0 + max(col - 0.95, 0.0) * 1.4);
 
-    float alpha = mask.a * opacity * (0.10 + 0.90 * clamp(line + star, 0.0, 1.0));
+    float alpha = mask.a * opacity * (0.55 + 0.45 * clamp(line + star, 0.0, 1.0));
     alpha *= vertexColor.a;
+    alpha = min(alpha, 1.0);
     if (alpha < 0.004) {
         discard;
     }
