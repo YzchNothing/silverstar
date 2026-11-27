@@ -1,12 +1,11 @@
 #version 150
 
-// 剑身里的「星屑」——学着把一层层小星贴在刀面上堆出乱码感。
-// 关键点有三个：
-//  1) 每层都把 UV 乘一个 scale，再<b>乘 TILES 切小格</b>，一格一颗星——所以看起来是细碎的符号，
-//     而不是几块大方块（大方块就是"马赛克"那种难看的做法）。
-//  2) 每格用哈希挑一颗星（4 种字形）、随机转 90 度、随机半边翻转、随机亮灭，
-//     相邻两层 scale 不同，叠起来才不像规则网格。
-//  3) 颜色按层号 + 时间走彩虹色相，最后统一乘遮罩 alpha——形状交给遮罩，颜色交给着色器。
+// 剑身「出错」：不是贴一层花，而是让刀自己坏掉。
+// 三个手段叠在一起才有那个味道：
+//  1) 横向撕裂——按条带把 UV 整段左右推走，连遮罩一起推，于是轮廓本身错位、被切开；
+//  2) 整条丢帧——随机让某些条带透明，剑身上出现缺口；
+//  3) 块状星屑——星点不在平滑 UV 上采，而是先在粗格子里量化，看起来是碎块不是花纹。
+// 颜色走暗底 + 高饱和彩色星屑，alpha 用遮罩（跟着撕裂后的 UV 走）。
 
 uniform sampler2D Sampler0;   // 遮罩：剑身剪影
 uniform sampler2D Sampler1;   // 星点图集：16x64，竖排 4 颗
@@ -22,9 +21,12 @@ in vec3 fPos;
 
 out vec4 fragColor;
 
-const int LAYERS = 12;
-const float TILES = 16.0;    // 每格再切成 16x16，格子越细越像"屑"
-const float GLYPHS = 4.0;    // 星点图集里有几颗
+const int LAYERS = 8;
+const float TILES = 10.0;      // 每格再切几刀，越小块越大
+const float GLYPHS = 4.0;
+const float BANDS = 24.0;      // 撕裂条带数
+const float TEAR = 0.055;      // 最大横向位移（占刀宽比例）
+const float JUMP_HZ = 8.0;     // 每秒跳变次数：乱码要抽，不要平滑
 
 float hash11(float p) {
     p = fract(p * 0.1031);
@@ -45,21 +47,33 @@ vec3 hsv2rgb(vec3 c) {
 }
 
 void main() {
-    vec4 mask = texture(Sampler0, texCoord0);
-    vec2 uv = texCoord0;
+    float tick = floor(time * JUMP_HZ);
 
-    vec3 bg = vec3(0.045, 0.055, 0.105);   // 暗底：星屑浮在上面
+    // —— 1) 横向撕裂：整块条带一起推
+    float band = floor(texCoord0.y * BANDS);
+    float rBand = hash11(band * 3.71 + tick * 7.13);
+    float shift = (hash11(band * 1.37 + tick * 2.9) - 0.5) * 2.0 * TEAR;
+    shift *= step(0.62, rBand);          // 只有约四成条带被推
+    vec2 uv = vec2(fract(texCoord0.x + shift), texCoord0.y);
+
+    // —— 2) 整条丢帧：这条带子直接消失
+    float drop = step(0.86, hash11(band * 5.19 + tick * 3.33));
+
+    vec4 mask = texture(Sampler0, uv);
+
+    // —— 3) 块状星屑
     vec3 acc = vec3(0.0);
-    vec2 dir = normalize(vec2(0.25, 1.0)); // 整体斜着往一个方向流
+    vec2 dir = normalize(vec2(0.25, 1.0));
+    vec2 coarse = floor(uv * 64.0) / 64.0;   // 先量化，星点才会成块跳
 
     for (int i = 0; i < LAYERS; i++) {
         float fi = float(i);
         float seed = fi * 27.0 + 11.0;
         float speed = 0.006 + hash11(seed) * 0.010;
-        float scale = 10.0 + fi * 5.0;        // 每层疏密不同
+        float scale = 8.0 + fi * 4.0;
         vec2 off = hash22(vec2(seed, 3.7)) * 10.0;
 
-        vec2 uvL = uv * scale + off + dir * time * speed;
+        vec2 uvL = coarse * scale + off + dir * time * speed;
         vec2 sub = floor(uvL * TILES);
         vec2 f = fract(uvL * TILES);
 
@@ -75,18 +89,20 @@ void main() {
 
         float s = texture(Sampler1, vec2(g.x, (glyph + g.y) / GLYPHS)).a;
 
-        float on = step(0.45, hash22(cell * 0.77).y);
+        float on = step(0.40, hash22(cell * 0.77).y);
         float layerAlpha = (fi + 1.0) / float(LAYERS);
         float hue = fract(fi * 0.145 + time * 0.03 + r0 * 0.85);
-        vec3 starCol = hsv2rgb(vec3(hue, 0.80, 1.0));
+        vec3 starCol = hsv2rgb(vec3(hue, 0.95, 1.0));
 
         acc += starCol * s * on * layerAlpha;
     }
 
-    vec3 col = bg + acc * 1.35 * tint.rgb;
-    col = col / (1.0 + max(col - 0.8, 0.0) * 1.2);   // 亮处软收口，别糊成白团
+    // 暗底：把底下那把干净的剑盖掉，才像"这把刀坏了"
+    vec3 bg = vec3(0.020, 0.028, 0.055);
+    vec3 col = bg + acc * 1.7 * tint.rgb;
+    col = col / (1.0 + max(col - 0.85, 0.0) * 1.4);
 
-    float a = mask.a * opacity;
+    float a = mask.a * opacity * (1.0 - drop * 0.9);
     if (a < 0.02) {
         discard;
     }

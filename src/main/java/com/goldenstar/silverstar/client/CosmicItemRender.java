@@ -170,7 +170,7 @@ public final class CosmicItemRender {
                                     .add(MASK, false, false)
                                     .add(STARS, false, false)
                                     .build())
-                            .setTransparencyState(ADDITIVE)
+                            .setTransparencyState(SOLID_BLEND)
                             .setDepthTestState(LEQUAL_DEPTH)
                             .setCullState(NO_CULL)
                             .setWriteMaskState(COLOR_WRITE)
