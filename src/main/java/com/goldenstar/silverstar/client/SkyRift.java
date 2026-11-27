@@ -39,11 +39,11 @@ public final class SkyRift {
     private static final ResourceLocation RIFT_MASK =
             new ResourceLocation(Silverstar.MODID, "textures/misc/sky_rift_mask.png");
 
-    /** 这块「天空贴片」覆盖的方位角、仰角范围：正好包住整条裂缝。 */
-    private static final float AZ_LO = 118.0F;
-    private static final float AZ_HI = 242.0F;
-    private static final float EL_LO = 12.0F;
-    private static final float EL_HI = 48.0F;
+    /** 这块「天空贴片」覆盖的方位角、仰角范围（必须与 tools/make_rift_mask.py 一致）。 */
+    private static final float AZ_LO = 110.0F;
+    private static final float AZ_HI = 250.0F;
+    private static final float EL_LO = -10.0F;
+    private static final float EL_HI = 70.0F;
     /** 贴片切多少段：够贴住形变就行，太多只是白烧顶点。 */
     private static final int GRID_U = 192;
     private static final int GRID_V = 48;
