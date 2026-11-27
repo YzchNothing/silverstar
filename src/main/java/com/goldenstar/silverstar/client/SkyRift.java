@@ -61,8 +61,8 @@ public final class SkyRift {
     private static final int SEGMENTS = 512;
     /** 星河往一个方向流动的速度（UV/秒）。 */
     private static final float FLOW = 0.030F;
-    /** 洞里星光流动的快慢：1 是原速，这里放慢到五分之一。 */
-    private static final float SKY_FLOW = 0.2F;
+    /** 洞里星光流动的快慢：1 是原速，对应预览器里「流动速度」滑条的值。 */
+    private static final float SKY_FLOW = 0.75F;
 
     /**
      * 光幕的底色 = 纯银星星空底色「青色—深蓝色循环」里最深的那一端，**照抄成常数**。
