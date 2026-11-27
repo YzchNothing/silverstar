@@ -42,7 +42,7 @@ public final class SkyRift {
     /** 天空球的半径：跟太阳月亮一个数量级，玩家怎么走它都保持同样大小。 */
     private static final float RADIUS = 180.0F;
     /** 整条裂缝在水平方向张开多少度。 */
-    private static final float SWEEP_DEG = 130.0F;
+    private static final float SWEEP_DEG = 170.0F;
     /** 裂缝中线的仰角（度）。 */
     private static final float ELEV_DEG = 22.0F;
     /** 中线整体向上拱起多少度——「微微弯曲」就是它。 */
