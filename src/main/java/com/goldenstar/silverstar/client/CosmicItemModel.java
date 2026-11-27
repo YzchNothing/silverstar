@@ -62,12 +62,12 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
                 ModelData.EMPTY, null);
         if (HIDE_ORIGINAL) {
             return List.of(
-                    new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.cosmicType()),
+                    new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.neoType()),
                     new Layer(originalModel, remap(quads, 1.10F, 0.020F, 2.20F), CosmicItemRender.glowType()));
         }
         return List.of(
                 originalModel,
-                new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.cosmicType()),
+                new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.neoType()),
                 new Layer(originalModel, remap(quads, 1.10F, 0.020F, 2.20F), CosmicItemRender.glowType()));
     }
 

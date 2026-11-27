@@ -43,11 +43,28 @@ public final class CosmicItemRender {
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger("silverstar/cosmic_item");
 
+    /**
+     * 合并贴图（160×128）：上面 10 段星屑字形（每段 16×64），左下 64×64 是剑形遮罩。
+     *
+     * <p>照着对方的做法，遮罩与字形必须在<b>同一张贴图</b>里——他们的着色器只用一个
+     * {@code Sampler0}，遮罩靠 {@code texture0} 这个矩形去取，字形靠字形矩形去取。</p>
+     */
+    public static final ResourceLocation NEO_ATLAS =
+            new ResourceLocation(Silverstar.MODID, "textures/item/cosmic_neo_atlas.png");
+
     private static final ResourceLocation ID_NEBULA = new ResourceLocation(Silverstar.MODID, "cosmic_item");
     private static final ResourceLocation ID_GLOW = new ResourceLocation(Silverstar.MODID, "cosmic_item_glow");
+    private static final ResourceLocation ID_NEO = new ResourceLocation(Silverstar.MODID, "cosmic_neo");
 
     private static ShaderInstance nebula;
     private static ShaderInstance glow;
+    private static ShaderInstance neo;
+
+    /** 遮罩在合并贴图里的矩形：u0=0, v0=64/128, du=64/160, dv=64/128。 */
+    private static final float[] MASK_RECT = {0.0F, 0.5F, 0.4F, 0.5F};
+    /** 对方实体清除器那一条配置：useCosmicType = 1、强度 1.2、描边色 (0.9,0.8,1.0)。 */
+    private static final int COSMIC_TYPE = 1;
+    private static final float[] COSMIC_COLOR = {0.9F, 0.8F, 1.0F, 1.0F};
 
     /** 星云颜色：偏冷的天蓝，和两把刀的金/银不冲突。 */
     private static final float[] NEBULA_TINT = {0.42F, 0.72F, 1.0F, 1.0F};
@@ -57,6 +74,7 @@ public final class CosmicItemRender {
     private static RenderType bodyType;
     private static RenderType cosmicType;
     private static RenderType glowType;
+    private static RenderType neoType;
 
     private CosmicItemRender() {
     }
@@ -67,6 +85,8 @@ public final class CosmicItemRender {
                 DefaultVertexFormat.NEW_ENTITY), shader -> nebula = shader);
         event.registerShader(new ShaderInstance(event.getResourceProvider(), ID_GLOW,
                 DefaultVertexFormat.NEW_ENTITY), shader -> glow = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), ID_NEO,
+                DefaultVertexFormat.NEW_ENTITY), shader -> neo = shader);
     }
 
     /** 把我们的模型包进原版烘焙结果里；原版那个模型仍然留着当"本体"那一层。 */
@@ -108,6 +128,26 @@ public final class CosmicItemRender {
             }
             apply(nebula, time, 1.0F, NEBULA_TINT);
             apply(glow, time, 1.0F, GLOW_TINT);
+            applyNeo(time);
+        }
+
+        /** 照搬来的程序要的那一堆 uniform，每 tick 灌一次。 */
+        private static void applyNeo(float time) {
+            if (neo == null) {
+                return;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            neo.safeGetUniform("time").set(time);
+            neo.safeGetUniform("opacity").set(1.0F);
+            neo.safeGetUniform("externalScale").set(1.0F);
+            neo.safeGetUniform("useCosmicType").set(COSMIC_TYPE);
+            neo.safeGetUniform("cosmicColor0").set(COSMIC_COLOR[0], COSMIC_COLOR[1], COSMIC_COLOR[2], COSMIC_COLOR[3]);
+            neo.safeGetUniform("texture0").set(MASK_RECT[0], MASK_RECT[1], MASK_RECT[2], MASK_RECT[3]);
+            neo.safeGetUniform("textureXYZ").set(0.0F, 0.0F, 0.0F);
+            neo.safeGetUniform("screenSize").set((float) mc.getWindow().getWidth(), (float) mc.getWindow().getHeight());
+            net.minecraft.client.Camera camera = mc.gameRenderer.getMainCamera();
+            neo.safeGetUniform("yaw").set((float) Math.toRadians(camera.getYRot()));
+            neo.safeGetUniform("pitch").set((float) Math.toRadians(camera.getXRot()));
         }
 
         private static void apply(ShaderInstance shader, float time, float opacity, float[] tint) {
@@ -177,6 +217,32 @@ public final class CosmicItemRender {
                             .createCompositeState(false));
         }
         return cosmicType;
+    }
+
+    /**
+     * 照搬版：整层交给 {@code cosmic_neo} 程序，贴图是那张合并图集（字形 + 遮罩）。
+     *
+     * <p>与原版物品几何共用顶点，遮罩决定"画在剑形里"，所以不需要额外对齐。</p>
+     */
+    public static RenderType neoType() {
+        if (neoType == null) {
+            neoType = RenderType.create(
+                    "silverstar_cosmic_item_neo",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    8192,
+                    true,
+                    false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(new RenderStateShard.ShaderStateShard(() -> neo))
+                            .setTextureState(new RenderStateShard.TextureStateShard(NEO_ATLAS, false, false))
+                            .setTransparencyState(SOLID_BLEND)
+                            .setDepthTestState(LEQUAL_DEPTH)
+                            .setCullState(NO_CULL)
+                            .setWriteMaskState(COLOR_DEPTH_WRITE)
+                            .createCompositeState(false));
+        }
+        return neoType;
     }
 
     public static RenderType glowType() {
