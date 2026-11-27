@@ -35,6 +35,10 @@ public class Silverstar {
         SSSpecialEffects.SPECIAL_EFFECT.register(bus);
         com.goldenstar.silverstar.registry.SSItems.ITEMS.register(bus);
 
+        // 网络通道：目前只有一条 S2C 消息（让天上裂开）。服务端要为客户端画的东西，
+        // 只能由服务端通知；不注册的话客户端收不到包，别人就看不到自己放的 SA。
+        com.goldenstar.silverstar.network.SSNetwork.register();
+
         // 人体动作：把「天堂陨落」登记进拔刀剑的动作表（只在装了 playerAnimator 的客户端生效）。
         bus.addListener(PlayerAnimCompat::onClientSetup);
 

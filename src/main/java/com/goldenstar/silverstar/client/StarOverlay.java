@@ -381,22 +381,18 @@ public final class StarOverlay {
                 // 阴影那一趟用的是光照正交矩阵，记录下来的位姿重放会飞出屏幕，直接跳过。
                 return;
             }
-            // 光影期间颜色写入被 Iris 关掉了，这里画不进去：把"用什么位姿、哪层"记下来，
-            // 等 AFTER_LEVEL 再原样重放（见 StarDeferred）。
-            Minecraft minecraft = Minecraft.getInstance();
-            float time = minecraft.level == null ? 0.0F : (float) minecraft.level.getGameTime() * 0.05F;
-            StarDeferred.record(stack, model, group, texture, light, pose,
-                    PALETTE.get(), FADE.get(), time, type);
-            return;
         }
-        drawWith(stack, model, group, texture, pose, buffers, light, type);
+        // 一律记账、等 AFTER_LEVEL 重放（见 StarDeferred）：光幕也是在那时候画的，
+        // 而且比我们早（它是 HIGH）。就地画的话会被后画的光幕压掉一截。
+        // 光影期间更是必须如此——那时颜色写入被 Iris 关掉了，这里根本画不进去。
+        defer(stack, model, group, texture, light, pose, PALETTE.get(), FADE.get(), type, StarSlot.ARC);
     }
 
     /** 幻影剑：整把剑都在发光，星点稀疏一些；纯银星是深紫，金色星是金色。 */
     public static void drawSword(ItemStack stack, WavefrontObject model, String group, ResourceLocation texture,
                                  PoseStack pose, MultiBufferSource buffers, int light) {
-        drawWith(stack, model, group, texture, pose, buffers, light,
-                StarRenderTypes.type(StarSlot.PHANTOM, texture));
+        defer(stack, model, group, texture, light, pose, PALETTE.get(), FADE.get(),
+                StarRenderTypes.type(StarSlot.PHANTOM, texture), StarSlot.PHANTOM);
     }
 
     /**
@@ -407,15 +403,15 @@ public final class StarOverlay {
      */
     public static void drawWave(ItemStack stack, WavefrontObject model, String group, ResourceLocation texture,
                                 PoseStack pose, MultiBufferSource buffers, int light) {
-        drawWith(stack, model, group, texture, pose, buffers, light,
-                StarRenderTypes.type(StarSlot.WAVE, texture));
+        defer(stack, model, group, texture, light, pose, PALETTE.get(), FADE.get(),
+                StarRenderTypes.type(StarSlot.WAVE, texture), StarSlot.WAVE);
     }
 
     /** 次元斩的球：原版贴图是纯白，形状完全靠模型几何——这颗球已经退回原版，这里保留给以后备用。 */
     public static void drawDim(ItemStack stack, WavefrontObject model, String group, ResourceLocation texture,
                                PoseStack pose, MultiBufferSource buffers, int light) {
-        drawWith(stack, model, group, texture, pose, buffers, light,
-                StarRenderTypes.dim(StarRenderTypes.STARS_PLAIN));
+        defer(stack, model, group, texture, light, pose, PALETTE.get(), FADE.get(),
+                StarRenderTypes.dim(StarRenderTypes.STARS_PLAIN), null);
     }
 
     /**
@@ -443,18 +439,7 @@ public final class StarOverlay {
         }
         RenderType renderType = StarRenderTypes.type(StarSlot.LOCKON, texture);
 
-        // 光影下同样交给 StarDeferred。
-        if (shaderPackActive()) {
-            if (!shadowPass()) {
-                StarDeferred.record(stack, model, group, texture, light, pose, palette, 1.0F, time, renderType);
-            }
-            return;
-        }
-
-        StarShaders.updateLockon(time, palette);
-
-        renderGroup(stack, model, group, texture, pose, buffers, light, renderType);
-        flush(buffers, renderType);
+        defer(stack, model, group, texture, light, pose, palette, 1.0F, renderType, StarSlot.LOCKON);
     }
 
     /**
@@ -472,24 +457,9 @@ public final class StarOverlay {
         float alpha = WIND_ALPHA.get();
         RenderType renderType = StarRenderTypes.type(StarSlot.WIND, texture);
 
-        // 光影下不在这画，记下来交给 StarDeferred 等合成之后重放。
-        if (shaderPackActive()) {
-            if (!shadowPass()) {
-                StarDeferred.record(stack, model, group, texture, light, pose,
-                        PALETTE.get(), FADE.get() * alpha, time, renderType);
-            }
-            return;
-        }
-
-        // 调色板决定这一片星域是什么颜色，要不要再乘上每一道自己的颜色由调色板说了算。
-        StarShaders.updateWind(time, FADE.get() * alpha, PALETTE.get(), 1.0F, 1.0F, 1.0F);
-
-        renderGroup(stack, model, group, texture, pose, buffers, light, renderType);
-
-        // 每一道单独提交：色调和透明度是每道自己的，混在一批里会被最后一个覆盖。
-        if (buffers instanceof MultiBufferSource.BufferSource source) {
-            source.endBatch(renderType);
-        }
+        // 调色板决定这一片星域是什么颜色；每道自身的浓淡靠不透明度带过去。
+        defer(stack, model, group, texture, light, pose, PALETTE.get(), FADE.get() * alpha,
+                renderType, StarSlot.WIND);
     }
 
     /** 当前这一道风纹自身的不透明度（0~1，来自原版设置的颜色值里的 alpha）。 */
@@ -641,9 +611,11 @@ public final class StarOverlay {
             // 刀身那份程序不透明度恒为 1；颜色按这把刀的调色板灌进去。
             StarShaders.updateBlade(time, palette);
             if (whole) {
-                // 开关打开：整组一次画成星空，刀身、刀柄、刀鞘一起。
-                drawWith(stack, model, target, texture, pose, buffers, light,
-                        StarRenderTypes.type(StarSlot.BLADE, texture), 1.0F, palette);
+                // 整组画成星空。这里不直接画，先记下来等 AFTER_LEVEL——光幕也是在那时候画的，
+                // 而且它比我们晚（StarDeferred 是 NORMAL，光幕是 HIGH），所以刀身会盖在光幕前面。
+                // 不记账直接画的话，刀身会被后画的光幕压掉一截，看着就像刀被切成两段。
+                StarDeferred.record(stack, model, target, texture, light, pose, palette, 1.0F, time,
+                        StarRenderTypes.type(StarSlot.BLADE, texture), StarSlot.BLADE);
             } else {
                 // 开关关闭（或测试刀）：只让刀刃是星空，刀柄和护手保持原贴图。
                 ResourceLocation bodyTex = testBlade ? TEST_BODY_TEXTURE
@@ -655,8 +627,8 @@ public final class StarOverlay {
                 // 立刻提交，别让这批顶点留到帧末——那时别处可能已经把全局状态改掉了。
                 flush(buffers, bodyType);
                 // 第二遍：遮罩贴图的 alpha 只在刀刃那条上，星点也只落在刀刃。
-                drawWith(stack, model, target, maskTex, pose, buffers, light,
-                        StarRenderTypes.type(StarSlot.BLADE, maskTex), 1.0F, palette);
+                StarDeferred.record(stack, model, target, maskTex, light, pose, palette, 1.0F, time,
+                        StarRenderTypes.type(StarSlot.BLADE, maskTex), StarSlot.BLADE);
             }
         } finally {
             FADE.set(previousFade);
@@ -678,6 +650,26 @@ public final class StarOverlay {
         BladeRenderState.renderOverrided(stack, model, group, texture, pose, buffers, light,
                 ignored -> renderType, false);
         BladeRenderState.resetCol();
+    }
+
+    /**
+     * 把一层星空记进延迟队列，等 {@code AFTER_LEVEL}、等光幕画完之后再统一重放。
+     *
+     * <p>为什么所有星空层都要走这里：我们的渲染类型只写颜色不写深度，
+     * 谁后画谁就压在上面。光幕是最晚画的那一个（{@code StarDeferred} 是 NORMAL，光幕是 HIGH），
+     * 所以就地画的刀身、刀光、幻影剑、斩击波、锁定环、风纹都会被它压掉一截，
+     * 看着就像"被切开"或者"缺了一块"。</p>
+     */
+    private static void defer(ItemStack stack, WavefrontObject model, String group, ResourceLocation texture,
+                              int light, PoseStack pose,
+                              StarRender palette, float opacity, RenderType type, StarSlot slot) {
+        if (shadowPass()) {
+            // 阴影那一趟用的是光照正交矩阵，记下来的位姿重放会飞出屏幕。
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        float time = minecraft.level == null ? 0.0F : (float) minecraft.level.getGameTime() * 0.05F;
+        StarDeferred.record(stack, model, group, texture, light, pose, palette, opacity, time, type, slot);
     }
 
     /**

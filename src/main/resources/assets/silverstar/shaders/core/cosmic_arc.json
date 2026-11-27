@@ -5,7 +5,7 @@
         "dstrgb": "1-srcalpha"
     },
     "vertex": "silverstar:stars_world",
-    "fragment": "silverstar:cosmic",
+    "fragment": "silverstar:void_arc",
     "attributes": [
         "Position",
         "Color",

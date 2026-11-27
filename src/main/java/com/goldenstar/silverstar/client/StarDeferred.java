@@ -54,12 +54,13 @@ public final class StarDeferred {
      * 重放时如果不还原，模型顶点会采样到贴图上的空白区（alpha 为 0），看起来就是"什么都没画"。</p>
      */
     private record Entry(ItemStack stack, WavefrontObject model, String group, ResourceLocation texture,
-                         int light, Matrix4f pose, StarRender palette, float opacity, float time,
+                         int light, Matrix4f pose, Matrix4f projection, StarRender palette, float opacity, float time,
                          RenderType type,
                          Color faceCol,
                          java.util.function.BiFunction<org.joml.Vector4f, Integer, Integer> faceAlpha,
                          org.joml.Vector4f faceUv,
-                         int faceLight) {
+                         int faceLight,
+                         StarSlot slot) {
     }
 
     private static final List<Entry> ENTRIES = new ArrayList<>();
@@ -74,12 +75,23 @@ public final class StarDeferred {
     public static void record(ItemStack stack, WavefrontObject model, String group, ResourceLocation texture,
                               int light, PoseStack pose,
                               StarRender palette, float opacity, float time, RenderType type) {
+        record(stack, model, group, texture, light, pose, palette, opacity, time, type, null);
+    }
+
+    /**
+     * 同上，额外记住这一层属于哪个槽位——重放时要按槽位选对应的着色器程序去刷新 uniform，
+     * 刀身用的是自己那份程序（{@code updateBlade}），和刀光那套不是一回事。
+     */
+    public static void record(ItemStack stack, WavefrontObject model, String group, ResourceLocation texture,
+                              int light, PoseStack pose,
+                              StarRender palette, float opacity, float time, RenderType type, StarSlot slot) {
         if (ENTRIES.size() >= MAX_ENTRIES) {
             return;
         }
         ENTRIES.add(new Entry(stack, model, group, texture, light,
-                new Matrix4f(pose.last().pose()), palette, opacity, time, type,
-                Face.col, Face.alphaOverride, new org.joml.Vector4f(Face.uvOperator), Face.lightmap));
+                new Matrix4f(pose.last().pose()), new Matrix4f(RenderSystem.getProjectionMatrix()),
+                palette, opacity, time, type,
+                Face.col, Face.alphaOverride, new org.joml.Vector4f(Face.uvOperator), Face.lightmap, slot));
     }
 
     /** 光影的合成已经做完、颜色写入重新放开——把这一帧记下的星空层一次性画上去。 */
@@ -111,10 +123,29 @@ public final class StarDeferred {
                 mv.last().normal().identity();
                 RenderSystem.applyModelViewMatrix();
 
+                // 每一笔用它自己那份投影矩阵重放：
+                // 第一人称的手是用另一套 FOV 单独设过投影的，拿世界的投影去画会整个跑偏；
+                // 正交投影说明这一笔是 GUI（背包里的刀），搬不到世界空间，直接跳过。
+                Matrix4f entryProjection = entry.projection();
+                if (entryProjection == null || Math.abs(entryProjection.m23()) < 1.0E-6F) {
+                    mv.popPose();
+                    continue;
+                }
+                RenderSystem.setProjectionMatrix(entryProjection, VertexSorting.DISTANCE_TO_ORIGIN);
+
                 PoseStack pose = new PoseStack();
                 pose.mulPoseMatrix(entry.pose());
-
-                StarShaders.update(entry.time(), entry.opacity(), entry.palette());
+                // 每个槽位用的是不同的着色器程序，重放时必须刷对应那一份的 uniform，
+                // 否则刀身会拿到刀光的参数、锁定环会拿到风纹的参数，颜色和浓淡全串。
+                if (entry.slot() == StarSlot.BLADE) {
+                    StarShaders.updateBlade(entry.time(), entry.palette());
+                } else if (entry.slot() == StarSlot.LOCKON) {
+                    StarShaders.updateLockon(entry.time(), entry.palette());
+                } else if (entry.slot() == StarSlot.WIND) {
+                    StarShaders.updateWind(entry.time(), entry.opacity(), entry.palette(), 1.0F, 1.0F, 1.0F);
+                } else {
+                    StarShaders.update(entry.time(), entry.opacity(), entry.palette());
+                }
 
                 // 用原版共享的批量缓冲，画完立刻提交。
                 // 关键：把原版那一层用的静态状态（颜色 / 透明度处理器 / UV 滚动 / 光照）原样装回去，
@@ -153,6 +184,7 @@ public final class StarDeferred {
             }
         } finally {
             ENTRIES.clear();
+            RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
             RenderSystem.depthMask(true);
             RenderSystem.applyModelViewMatrix();
         }

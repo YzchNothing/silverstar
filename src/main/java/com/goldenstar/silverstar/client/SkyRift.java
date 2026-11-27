@@ -81,6 +81,65 @@ public final class SkyRift {
     private static boolean loggedOk;
     private static boolean loggedFail;
 
+    /** 光幕到这一刻之前可见（世界 tick 数）。用 tick 而不是毫秒：发包时只传“持续多少 tick”，
+     *  各客户端按自己这份 {@code level.getGameTime()} 对齐，卡的玩家也不会晚半拍。 */
+    private static long showEndTick = -1L;
+
+    /** 整片裂缝绕天空球转多少度。0 = 贴图原本的位置（正南）。只动左右，上下永远固定。 */
+    private static float azimuthOffset;
+
+    /**
+     * 让光幕出现一段时间。这是给指令和 SA 用的唯一入口。
+     *
+     * <p>默认是不显示的：只有谁明确叫它，它才会出现在天上。重复调用只延长、不缩短。</p>
+     *
+     * <p>只有方位可以变：裂缝在天空里的高度（仰角范围）是固定的，换朝向时整片沿着
+     * 天空球横着转过去，不会忽高忽低。</p>
+     *
+     * @param ticks   显示多少 tick（20 tick = 1 秒）
+     * @param azimuth 裂缝中心朝哪个方位（0 = 正南，90 = 正东，±180 = 正北；
+     *                和 {@code onDomeAt} 里 {@code (sin az, cos az)} 的约定一致）
+     */
+    public static void show(int ticks, float azimuth) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        long now = mc.level.getGameTime();
+        long until = now + Math.max(1, ticks);
+        if (until > showEndTick) {
+            showEndTick = until;
+            // 贴图那片裂缝的中心原本在方位 180，所以偏移量就是“目标 - 180”。
+            azimuthOffset = wrapDegrees(azimuth - (AZ_LO + AZ_HI) * 0.5F);
+        }
+    }
+
+    /** 同 {@link #show(int, float)}，用秒；朝向保持贴图原本的位置。 */
+    public static void show(float seconds) {
+        show(Math.round(seconds * 20.0F), (AZ_LO + AZ_HI) * 0.5F);
+    }
+
+    /** 立刻收起光幕。 */
+    public static void hide() {
+        showEndTick = -1L;
+    }
+
+    /** 现在该不该画。 */
+    public static boolean visible() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && mc.level.getGameTime() < showEndTick;
+    }
+
+    private static float wrapDegrees(float degrees) {
+        float d = degrees % 360.0F;
+        if (d < -180.0F) {
+            d += 360.0F;
+        } else if (d > 180.0F) {
+            d -= 360.0F;
+        }
+        return d;
+    }
+
     /**
      * 优先级 HIGH：必须比 {@link StarDeferred} 先跑。
      *
@@ -92,11 +151,17 @@ public final class SkyRift {
     public static void onStage(RenderLevelStageEvent event) {
         // 画在「整个世界画完之后」：这时天空、地形、云都在屏上了，我们只是往上面补一层。
         // 深度测试开着但不写深度 —— 山会自然挡住它，它也不会给后面的东西挖洞。
+        // AFTER_SKY 试过：天空之后那一刻 mc 的 bufferSource 还在被天空/云使用，
+        // 铺出来的只有暗底、星星和描边全丢，所以退回 AFTER_LEVEL。
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
+            return;
+        }
+        if (!visible()) {
+            // 默认不显示：谁叫它，它才出现。
             return;
         }
 
@@ -304,7 +369,7 @@ public final class SkyRift {
      */
     private static float[] onDomeAt(float s, float frac, Vec3 eye) {
         loadRange();
-        float azDeg = AZ_LO + (AZ_HI - AZ_LO) * s;
+        float azDeg = AZ_LO + (AZ_HI - AZ_LO) * s + azimuthOffset;
         float blend = (frac + 1.0F) * 0.5F;
         if (blend < 0.0F) {
             blend = 0.0F;
