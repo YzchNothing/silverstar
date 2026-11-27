@@ -31,10 +31,26 @@ import java.util.List;
  */
 public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
     /** 原版物品模型的坐标是 0~16 的「纹素」空间，放大几何时以这个中心为基准。 */
-    private static final float CENTRE = 8.0F;
+    /** 物品四边形已经烘焙成 0~1 方块空间，中心是 0.5 而不是 8。 */
+    private static final float CENTRE = 0.5F;
 
     public CosmicItemModel(BakedModel original) {
         super(original);
+    }
+
+    /**
+     * 关键一步：原版在画物品前会先问模型"这个视角该怎么摆"（{@code applyTransform}），
+     * 拿到返回值继续往下画。默认实现会把活交给里层模型、并<b>返回里层模型本身</b>——
+     * 于是我们的包装在这一步就被换掉了，后面的三层也就没人问。
+     *
+     * <p>所以这里做两件事：照样把姿势改正（交给里层模型做），但把自己还回去。</p>
+     */
+    @Override
+    public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext context,
+                                     com.mojang.blaze3d.vertex.PoseStack poseStack,
+                                     boolean leftHand) {
+        originalModel.applyTransform(context, poseStack, leftHand);
+        return this;
     }
 
     @Override
@@ -42,18 +58,21 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
         List<BakedQuad> quads = originalModel.getQuads(null, null, RandomSource.create(42L),
                 ModelData.EMPTY, null);
         return List.of(
-                originalModel,
-                new Layer(originalModel, remap(quads, 1.0F), CosmicItemRender.nebulaType()),
-                new Layer(originalModel, remap(quads, 1.09F), CosmicItemRender.glowType()));
+                new Layer(originalModel, quads, CosmicItemRender.bodyType()),
+                new Layer(originalModel, remap(quads, 1.06F, 0.016F, 2.10F), CosmicItemRender.glowType()));
     }
 
     /**
-     * 把四边形的顶点 UV 换成「在贴图里占多少比例」，顺便可以整体放大。
+     * 把四边形的顶点 UV 换成「在贴图里占多少比例」，顺便整体放大、并沿法线往外推一点。
      *
      * <p>原版四边形顶点是 {@code int[]}，每个顶点 8 个 int：位置 3 个（float 的位）、颜色 1 个、
      * UV 2 个（同样是 float 的位）、光照 1 个、法线 1 个。</p>
+     *
+     * <p>沿法线外推是必需的：我们的层和本体是同一份几何，深度完全相同，谁盖谁取决于批次顺序
+     * （第一人称时本体常常后画，于是把彩虹整个压住，只在模型缝隙里露出来）。往外推一点点，
+     * 深度上就永远压在剑身外面。</p>
      */
-    private static List<BakedQuad> remap(List<BakedQuad> source, float scale) {
+    private static List<BakedQuad> remap(List<BakedQuad> source, float scale, float push, float zScale) {
         List<BakedQuad> out = new ArrayList<>(source.size());
         for (BakedQuad quad : source) {
             int[] src = quad.getVertices();
@@ -73,12 +92,22 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
                 dst[base + 4] = Float.floatToRawIntBits((u - u0) / du);
                 dst[base + 5] = Float.floatToRawIntBits((vv - v0) / dv);
 
-                if (scale != 1.0F) {
-                    for (int axis = 0; axis < 2; axis++) {
-                        float p = Float.intBitsToFloat(src[base + axis]);
-                        dst[base + axis] = Float.floatToRawIntBits(CENTRE + (p - CENTRE) * scale);
-                    }
-                }
+                int packed = src[base + 6];
+                float nx = (byte) (packed & 0xFF) / 127.0F;
+                float ny = (byte) ((packed >> 8) & 0xFF) / 127.0F;
+                float nz = (byte) ((packed >> 16) & 0xFF) / 127.0F;
+
+                float px = Float.intBitsToFloat(src[base]);
+                float py = Float.intBitsToFloat(src[base + 1]);
+                float pz = Float.intBitsToFloat(src[base + 2]);
+
+                float qx = CENTRE + (px - CENTRE) * scale + nx * push;
+                float qy = CENTRE + (py - CENTRE) * scale + ny * push;
+                float qz = CENTRE + (pz - CENTRE) * zScale + nz * push;
+
+                dst[base] = Float.floatToRawIntBits(qx);
+                dst[base + 1] = Float.floatToRawIntBits(qy);
+                dst[base + 2] = Float.floatToRawIntBits(qz);
             }
             out.add(new BakedQuad(dst, quad.getTintIndex(), quad.getDirection(), sprite, quad.isShade()));
         }

@@ -36,6 +36,9 @@ public final class CosmicItemRender {
     public static final ResourceLocation MASK =
             new ResourceLocation(Silverstar.MODID, "textures/item/cosmic_demo_mask.png");
 
+    private static final org.slf4j.Logger LOG =
+            org.slf4j.LoggerFactory.getLogger("silverstar/cosmic_item");
+
     private static final ResourceLocation ID_NEBULA = new ResourceLocation(Silverstar.MODID, "cosmic_item");
     private static final ResourceLocation ID_GLOW = new ResourceLocation(Silverstar.MODID, "cosmic_item_glow");
 
@@ -47,7 +50,7 @@ public final class CosmicItemRender {
     /** 外圈柔光的颜色：更淡一点的白蓝。 */
     private static final float[] GLOW_TINT = {0.62F, 0.86F, 1.0F, 1.0F};
 
-    private static RenderType nebulaType;
+    private static RenderType bodyType;
     private static RenderType glowType;
 
     private CosmicItemRender() {
@@ -66,14 +69,18 @@ public final class CosmicItemRender {
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
         // 这里的键是 ResourceLocation 的类型，但物品模型的键实际是 ModelResourceLocation，
         // 形如 silverstar:cosmic_demo#inventory —— 所以按 id 比对，别按整串字符串猜。
+        int[] hits = {0};
         event.getModels().replaceAll((key, original) -> {
-            if (key instanceof net.minecraft.client.resources.model.ModelResourceLocation mrl
-                    && mrl.getNamespace().equals(ITEM_ID.getNamespace())
-                    && mrl.getPath().equals(ITEM_ID.getPath())) {
+            boolean match = key.getNamespace().equals(ITEM_ID.getNamespace())
+                    && key.getPath().startsWith(ITEM_ID.getPath());
+            if (match) {
+                hits[0]++;
                 return new CosmicItemModel(original);
             }
             return original;
         });
+        LOG.debug("cosmic item: baking result has {} models, matched {}",
+                event.getModels().size(), hits[0]);
     }
 
     /**
@@ -108,10 +115,16 @@ public final class CosmicItemRender {
         }
     }
 
-    public static RenderType nebulaType() {
-        if (nebulaType == null) {
-            nebulaType = RenderType.create(
-                    "silverstar_cosmic_item",
+    /**
+     * 本体层：**替代**原版贴图那一层来画。
+     *
+     * <p>它跟原版共用同一份几何与同一个图集贴图，只是换成我们的着色器——所以形状、
+     * 遮挡、第一/第三人称全都天然正确，不会出现「特效被剑身压住」的问题。</p>
+     */
+    public static RenderType bodyType() {
+        if (bodyType == null) {
+            bodyType = RenderType.create(
+                    "silverstar_cosmic_item_body",
                     DefaultVertexFormat.NEW_ENTITY,
                     VertexFormat.Mode.QUADS,
                     2097152,
@@ -119,14 +132,16 @@ public final class CosmicItemRender {
                     false,
                     RenderType.CompositeState.builder()
                             .setShaderState(new RenderStateShard.ShaderStateShard(() -> nebula))
-                            .setTextureState(new RenderStateShard.TextureStateShard(MASK, false, false))
-                            .setTransparencyState(ADDITIVE)
+                            .setTextureState(new RenderStateShard.TextureStateShard(
+                                    net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS,
+                                    false, false))
+                            .setTransparencyState(SOLID_BLEND)
                             .setDepthTestState(LEQUAL_DEPTH)
                             .setCullState(NO_CULL)
-                            .setWriteMaskState(COLOR_WRITE)
+                            .setWriteMaskState(COLOR_DEPTH_WRITE)
                             .createCompositeState(false));
         }
-        return nebulaType;
+        return bodyType;
     }
 
     public static RenderType glowType() {
@@ -165,6 +180,21 @@ public final class CosmicItemRender {
                         RenderSystem.defaultBlendFunc();
                     });
 
+    private static final RenderStateShard.TransparencyStateShard SOLID_BLEND =
+            new RenderStateShard.TransparencyStateShard("silverstar_cosmic_item_solid",
+                    () -> {
+                        RenderSystem.enableBlend();
+                        RenderSystem.blendFuncSeparate(
+                                GlStateManager.SourceFactor.SRC_ALPHA,
+                                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                                GlStateManager.SourceFactor.ONE,
+                                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+                    },
+                    () -> {
+                        RenderSystem.disableBlend();
+                        RenderSystem.defaultBlendFunc();
+                    });
+
     private static final RenderStateShard.DepthTestStateShard LEQUAL_DEPTH =
             new RenderStateShard.DepthTestStateShard("silverstar_cosmic_item_lequal", 515);
 
@@ -173,4 +203,7 @@ public final class CosmicItemRender {
 
     private static final RenderStateShard.WriteMaskStateShard COLOR_WRITE =
             new RenderStateShard.WriteMaskStateShard(true, false);
+
+    private static final RenderStateShard.WriteMaskStateShard COLOR_DEPTH_WRITE =
+            new RenderStateShard.WriteMaskStateShard(true, true);
 }
