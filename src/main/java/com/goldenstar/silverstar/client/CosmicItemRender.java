@@ -105,6 +105,12 @@ public final class CosmicItemRender {
         // 形如 silverstar:cosmic_demo#inventory —— 所以按 id 比对，别按整串字符串猜。
         int[] hits = {0};
         event.getModels().replaceAll((key, original) -> {
+            // 同一个烘焙模型可能挂在多个键下面（"物品#inventory"、"物品#standalone"…），
+            // 一旦被包了第二层，就会把层数翻倍、applyTransform 也重复做一遍，
+            // 结果就是"一个物品画出两把刀"。所以已经是我们自己的就直接放过。
+            if (original instanceof CosmicItemModel) {
+                return original;
+            }
             boolean match = key.getNamespace().equals(ITEM_ID.getNamespace())
                     && key.getPath().startsWith(ITEM_ID.getPath());
             boolean neoMatch = key.getNamespace().equals(NEO_ITEM_ID.getNamespace())
