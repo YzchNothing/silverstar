@@ -135,7 +135,7 @@ public final class StarShaders {
     private static final float SKY_BG_G = 38.0F / 255.0F;
     private static final float SKY_BG_B = 64.0F / 255.0F;
     /** 星点的疏密：数越大星越多越细，这里比刀光那边小一档。 */
-    private static final float SKY_SCALE = 0.5F;
+    private static final float SKY_SCALE = 1.0F;
 
     /**
      * 刷新天上那道裂缝：底色固定深蓝（不走青色—深蓝循环），星点比刀光那边稀。
