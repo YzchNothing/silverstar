@@ -53,10 +53,18 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
         return this;
     }
 
+    /** 诊断开关：true = 不画钻石剑本体，只留我们的两层，用来看特效本身长什么样。 */
+    private static final boolean HIDE_ORIGINAL = true;
+
     @Override
     public List<BakedModel> getRenderPasses(ItemStack stack, boolean fabulous) {
         List<BakedQuad> quads = originalModel.getQuads(null, null, RandomSource.create(42L),
                 ModelData.EMPTY, null);
+        if (HIDE_ORIGINAL) {
+            return List.of(
+                    new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.cosmicType()),
+                    new Layer(originalModel, remap(quads, 1.10F, 0.020F, 2.20F), CosmicItemRender.glowType()));
+        }
         return List.of(
                 originalModel,
                 new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.cosmicType()),
