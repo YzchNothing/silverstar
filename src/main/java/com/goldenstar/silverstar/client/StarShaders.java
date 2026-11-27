@@ -2,7 +2,11 @@ package com.goldenstar.silverstar.client;
 
 import com.goldenstar.silverstar.Silverstar;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterShadersEvent;
@@ -224,6 +228,36 @@ public final class StarShaders {
         set(shader, "pitch", 0.0F);
         set(shader, "externalScale", scale);
         set(shader, "opacity", opacity);
+        setViewToWorld(shader);
+    }
+
+    /**
+     * 刀刃用的「相机 → 世界」旋转：让刀刃上的星空按世界方向采样。
+     *
+     * <p>手里的刀相对相机是固定的，用视空间采样时星星会像焊在刀面上；
+     * 拧到世界系之后，转头 = 星空从刀身上滑过去，和天上的光幕同一个观感。</p>
+     *
+     * <p>只取旋转、不带平移：星空球以相机为球心，采样方向与相机位置无关。</p>
+     */
+    private static void setViewToWorld(ShaderInstance shader) {
+        var uniform = shader.safeGetUniform("viewToWorld");
+        if (uniform == null) {
+            return;
+        }
+        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        float yaw = camera.getYRot() * ((float) Math.PI / 180.0F);
+        float pitch = camera.getXRot() * ((float) Math.PI / 180.0F);
+        float cy = (float) Math.cos(yaw);
+        float sy = (float) Math.sin(yaw);
+        float cp = (float) Math.cos(pitch);
+        float sp = (float) Math.sin(pitch);
+        // 世界 → 相机（相机看 -Z），转置一次就是相机 → 世界
+        Matrix4f worldToView = new Matrix4f();
+        worldToView.setRow(0, new Vector4f(-cy, 0.0F, -sy, 0.0F));
+        worldToView.setRow(1, new Vector4f(-sy * sp, cp, cy * sp, 0.0F));
+        worldToView.setRow(2, new Vector4f(sy * cp, sp, -cy * cp, 0.0F));
+        worldToView.setRow(3, new Vector4f(0.0F, 0.0F, 0.0F, 1.0F));
+        uniform.set(worldToView.transpose());
     }
 
     /** 把一整套星空颜色参数写进某份程序（底色三条曲线 + 星点颜色）。 */

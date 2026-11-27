@@ -51,8 +51,18 @@ public final class SkyRift {
     private static final int GRID_U = 192;
     private static final int GRID_V = 48;
 
-    /** 天空球的半径：跟太阳月亮一个数量级，玩家怎么走它都保持同样大小。 */
-    private static final float RADIUS = 180.0F;
+    /**
+     * 天空球的半径：跟太阳月亮一个数量级，玩家怎么走它都保持同样大小。
+     *
+     * <p><b>这个值必须跟着投影矩阵的远裁剪面走</b>：远裁剪面 = 渲染距离 × 16 × 4
+     * （渲染距离 2 格时只有 128）。球面整个放在远裁剪面外面会被裁掉，
+     * 只会剩下"视野轴线附近那一圈"没被裁——屏幕上看起来就是一个以准心为中心的圆洞。
+     * 所以每帧从投影矩阵里把 far 反解出来，把球放在它里面。</p>
+     */
+    private static final float RADIUS_FALLBACK = 90.0F;
+    private static float domeRadius = RADIUS_FALLBACK;
+    /** 离远裁剪面留多少余量。 */
+    private static final float FAR_MARGIN = 6.0F;
     /** 洞里星光流动的快慢：1 是原速，对应预览器里「流动速度」滑条的值。 */
     private static final float SKY_FLOW = 0.75F;
 
@@ -99,6 +109,7 @@ public final class SkyRift {
         RenderSystem.applyModelViewMatrix();
 
         RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+        domeRadius = radiusInsideFarPlane(event.getProjectionMatrix());
         mc.getMainRenderTarget().bindWrite(true);
         RenderSystem.enableBlend();
         RenderSystem.disableCull();
@@ -246,10 +257,21 @@ public final class SkyRift {
     }
 
     /**
-     * 参数 s、方向（+1 上沿 / -1 下沿）→ 世界里的一条方向乘半径（以眼睛为球心）。
+     * 从投影矩阵反解远裁剪面，再把天幕半径定在它里面一点。
      *
-     * <p>这就是它「钉在天上」的原因：这些方向不随视角变化，旋进相机空间的事交给矩阵。</p>
+     * <p>透视矩阵里 {@code m22 = -(far+near)/(far-near)}、{@code m23 = -2·far·near/(far-near)}，
+     * 两式一除就得到 {@code far = m23 / (m22 + 1)}。远裁剪面 = 渲染距离 × 16 × 4，
+     * 渲染距离 2 格时只有 128——天幕半径比它大，球面就被裁掉，只在视野轴线附近剩一圈，
+     * 屏幕上就是一个以准心为中心的圆洞。</p>
      */
+    private static float radiusInsideFarPlane(org.joml.Matrix4f projection) {
+        float far = projection.m23() / (projection.m22() + 1.0F);
+        if (!(far > 8.0F) || far > 16384.0F) {
+            return RADIUS_FALLBACK;
+        }
+        return Math.max(16.0F, far - FAR_MARGIN);
+    }
+
     /**
      * 读一次「这张遮罩覆盖多少角度」。tools/rift_warp.py 生成遮罩时会同时写一份 json，
      * 两边用同一组数才不会错位；读不到就用默认值。
@@ -293,9 +315,9 @@ public final class SkyRift {
         float az = (float) Math.toRadians(azDeg);
 
         float cosE = (float) Math.cos(elev);
-        float x = cosE * (float) Math.sin(az) * RADIUS;
-        float y = (float) Math.sin(elev) * RADIUS;
-        float z = cosE * (float) Math.cos(az) * RADIUS;
+        float x = cosE * (float) Math.sin(az) * domeRadius;
+        float y = (float) Math.sin(elev) * domeRadius;
+        float z = cosE * (float) Math.cos(az) * domeRadius;
 
         return new float[]{x, y, z};
     }
