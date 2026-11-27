@@ -71,7 +71,7 @@ public final class SkyRift {
     private static final int EDGE_G = 236;
     private static final int EDGE_B = 255;
     /** 描边整体的浓淡（0~255）。 */
-    private static final int EDGE_ALPHA = 220;
+    private static final int EDGE_ALPHA = 170;
 
     private SkyRift() {
     }

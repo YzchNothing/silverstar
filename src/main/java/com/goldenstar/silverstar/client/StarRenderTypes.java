@@ -60,7 +60,10 @@ public final class StarRenderTypes {
     }
 
     /**
-     * 裂缝的那圈描边：贴图给形状（一条细带），顶点给颜色，加法叠在星空上。
+     * 裂缝的那圈描边：贴图给形状（一条细带），顶点给颜色。
+     *
+     * <p>用普通半透明混合，不用加法：加法在白天会和亮天空相加、冲成一片刺眼的白，
+     * 而且颜色永远比底下的天更亮，压不住。普通混合才能让描边保持"青白的一条线"。</p>
      */
     public static RenderType edge(ResourceLocation sheet) {
         return CACHE.computeIfAbsent("edge@" + sheet, key -> RenderType.create(
@@ -73,7 +76,7 @@ public final class StarRenderTypes {
                 RenderType.CompositeState.builder()
                         .setShaderState(new RenderStateShard.ShaderStateShard(StarShaders::edge))
                         .setTextureState(new RenderStateShard.TextureStateShard(sheet, false, false))
-                        .setTransparencyState(ADDITIVE)
+                        .setTransparencyState(TRANSLUCENT)
                         .setDepthTestState(LEQUAL_DEPTH)
                         .setCullState(NO_CULL)
                         .setWriteMaskState(COLOR_WRITE)

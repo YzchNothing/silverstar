@@ -36,7 +36,7 @@ public enum StarSlot {
      * 天上那道裂缝里的星河：自己一份程序（{@code cosmic_sky}），不和刀共用，否则两边的
      * 时间和缩放会被对方改掉。星域缩放给到 3.2，让它看起来比刀上的星密得多、像一条河。
      */
-    SKY("cosmic_sky", Kind.ADDITIVE, 3.0F, false, 1.0F,
+    SKY("cosmic_sky", Kind.SOLID, 3.0F, false, 1.0F,
             new float[]{0.62F, 0.92F, 1.0F}, 0.95F);
 
     /** 这批顶点该怎么画：混合方式、图元类型、缓冲区大小都跟着它走。 */
