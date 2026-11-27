@@ -44,10 +44,14 @@ public final class SkyRift {
     /** 整条裂缝在水平方向张开多少度。 */
     private static final float SWEEP_DEG = 130.0F;
     /** 裂缝中线的仰角（度）。 */
-    private static final float ELEV_DEG = 20.0F;
-    /** 最宽处，从中线往上 / 往下各多少度。 */
-    private static final float UP_DEG = 13.0F;
-    private static final float DOWN_DEG = 10.0F;
+    private static final float ELEV_DEG = 22.0F;
+    /** 中线整体向上拱起多少度——「微微弯曲」就是它。 */
+    private static final float BOW_DEG = 2.6F;
+    /** 最宽处，从中线往上 / 往下各多少度（中间最厚、两端收尖的叶片形）。 */
+    private static final float UP_DEG = 6.0F;
+    private static final float DOWN_DEG = 6.0F;
+    /** 边缘的起伏强度：0 = 完全平滑的曲线，1 = 撕裂锯齿。 */
+    private static final float RIPPLE = 0.18F;
     /** 整条裂缝绕竖轴朝向哪个方位（度）；180 = 南边那片天。 */
     private static final float AZIMUTH_DEG = 180.0F;
     /** 分段数。 */
@@ -66,6 +70,17 @@ public final class SkyRift {
     private static final int VOID_R = 26;
     private static final int VOID_G = 38;
     private static final int VOID_B = 64;
+
+    /** 两条边那道流动光：颜色走星空那一路的青白，不是另调的一种颜色。 */
+    private static final int EDGE_R = 198;
+    private static final int EDGE_G = 236;
+    private static final int EDGE_B = 255;
+    /** 边有多宽：占该侧半宽的比例（剩下的是洞口）。 */
+    private static final float EDGE_SHARE = 0.16F;
+    /** 边上光斑的移动速度（每秒走几段）。 */
+    private static final float EDGE_SPEED = 0.55F;
+    /** 整条边上同时有几个光斑。 */
+    private static final float EDGE_WAVES = 3.0F;
 
     private SkyRift() {
     }
@@ -122,6 +137,12 @@ public final class SkyRift {
             StarShaders.updateSky(time, StarRender.FALLBACK_SILVER);
             emitBand(buffers.getBuffer(starType), eye, time, false);
             buffers.endBatch(starType);
+
+            // ③ 两条边上流动的光
+            double seconds = System.nanoTime() / 1.0E9;
+            bandEdge(buffers.getBuffer(voidType), eye, +1, (float) seconds);
+            bandEdge(buffers.getBuffer(voidType), eye, -1, (float) seconds);
+            buffers.endBatch(voidType);
 
             if (!loggedOk) {
                 loggedOk = true;
@@ -215,16 +236,16 @@ public final class SkyRift {
         return m;
     }
 
-    /** 两端收尖的包络：中段一直是满的，只在两端迅速收缩。 */
+    /** 两端收尖的包络：中段一直是满的，只在两端收成尖。 */
     private static float envelope(float s) {
-        return (float) Math.pow(Math.sin(Math.PI * s), 0.28);
+        return (float) Math.pow(Math.sin(Math.PI * s), 0.62);
     }
 
-    /** 撕裂感：三条不同频率的正弦叠加。 */
+    /** 轻微起伏：三条不同频率的正弦叠加，强度由 RIPPLE 控制（0 = 完全平滑）。 */
     private static float noise(float s, float phase) {
-        return 0.55F * (float) Math.sin(s * Math.PI * 5.3F + phase)
+        return RIPPLE * (0.55F * (float) Math.sin(s * Math.PI * 5.3F + phase)
                 + 0.30F * (float) Math.sin(s * Math.PI * 11.9F + phase * 1.7F + 1.1F)
-                + 0.15F * (float) Math.sin(s * Math.PI * 23.7F + phase * 2.3F + 2.7F);
+                + 0.15F * (float) Math.sin(s * Math.PI * 23.7F + phase * 2.3F + 2.7F));
     }
 
     /**
@@ -233,15 +254,26 @@ public final class SkyRift {
      * <p>这就是它「钉在天上」的原因：这些方向不随视角变化，旋进相机空间的事交给矩阵。</p>
      */
     private static float[] onDome(float s, int side, Vec3 eye) {
+        return onDomeAt(s, side, eye);
+    }
+
+    /**
+     * 同 {@link #onDome}，但 {@code frac} 是「占该侧半宽的比例」：±1 = 正好在边缘，0 = 回到中线。
+     * 那条会流动的亮边就是靠它从边缘往里收一条窄带。
+     */
+    private static float[] onDomeAt(float s, float frac, Vec3 eye) {
         float az = (float) Math.toRadians((s - 0.5F) * SWEEP_DEG + AZIMUTH_DEG);
         float env = envelope(s);
 
-        float half = (side > 0 ? UP_DEG : DOWN_DEG) * env * (0.82F + 0.36F * noise(s, side > 0 ? 0.4F : 2.1F));
+        boolean up = frac >= 0.0F;
+        float half = (up ? UP_DEG : DOWN_DEG) * env * (1.0F + 0.36F * noise(s, up ? 0.4F : 2.1F));
         if (half < 0.0F) {
             half = 0.0F;
         }
-        float elev = (float) Math.toRadians(ELEV_DEG + 5.0F * (float) Math.sin(s * Math.PI * 1.7F + 0.9F))
-                + (float) Math.toRadians(side * half);
+        // 中线只做一个很浅的拱 + 极轻微的起伏：看上去是「微微弯曲」，不是浪。
+        float bow = BOW_DEG * (float) Math.sin(Math.PI * s);
+        float elev = (float) Math.toRadians(ELEV_DEG + bow + 0.9F * noise(s, 0.9F))
+                + (float) Math.toRadians(frac * half);
 
         float cosE = (float) Math.cos(elev);
         float x = cosE * (float) Math.sin(az) * RADIUS;
@@ -249,6 +281,50 @@ public final class SkyRift {
         float z = cosE * (float) Math.cos(az) * RADIUS;
 
         return new float[]{x, y, z};
+    }
+
+    /**
+     * 两条边那道会流动的亮光。
+     *
+     * <p>光不是另写的着色器：沿整条边每列算一个亮度，{@code 0..1} 之间按正弦滚过去，
+     * 灌进顶点色的 alpha —— 亮的地方看着就是一段光停在边上走。</p>
+     */
+    private static void bandEdge(VertexConsumer vc, Vec3 eye, int side, float time) {
+        for (int i = 0; i < SEGMENTS; i++) {
+            float s0 = i / (float) SEGMENTS;
+            float s1 = (i + 1) / (float) SEGMENTS;
+
+            float[] out0 = onDomeAt(s0, side, eye);
+            float[] in0 = onDomeAt(s0, side * (1.0F - EDGE_SHARE), eye);
+            float[] out1 = onDomeAt(s1, side, eye);
+            float[] in1 = onDomeAt(s1, side * (1.0F - EDGE_SHARE), eye);
+
+            int a0 = edgeAlpha(s0, time);
+            int a1 = edgeAlpha(s1, time);
+
+            edgeVertex(vc, a0, out0[0], out0[1], out0[2]);
+            edgeVertex(vc, a0, in0[0], in0[1], in0[2]);
+            edgeVertex(vc, a1, in1[0], in1[1], in1[2]);
+
+            edgeVertex(vc, a0, out0[0], out0[1], out0[2]);
+            edgeVertex(vc, a1, in1[0], in1[1], in1[2]);
+            edgeVertex(vc, a1, out1[0], out1[1], out1[2]);
+        }
+    }
+
+    /** 边上某一点的亮度：两道错开的光斑滚过去，取较亮的那道。 */
+    private static int edgeAlpha(float s, float time) {
+        float u = s * EDGE_WAVES - time * EDGE_SPEED;
+        float a = 0.5F + 0.5F * (float) Math.sin(u * Math.PI * 2.0);
+        float b = 0.5F + 0.5F * (float) Math.sin(u * Math.PI * 2.0 + 2.1F);
+        float lit = (float) Math.pow(Math.max(a, b * 0.85F), 2.2F);
+        return (int) (70 + 185 * lit);
+    }
+
+    private static void edgeVertex(VertexConsumer vc, int alpha, float x, float y, float z) {
+        vc.vertex(x, y, z).color(EDGE_R, EDGE_G, EDGE_B, alpha).uv(0.0F, 0.0F)
+                .overlayCoords(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                .uv2(0x00F000F0).normal(0.0F, 1.0F, 0.0F).endVertex();
     }
 
     /**
