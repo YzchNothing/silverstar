@@ -24,8 +24,8 @@ out vec4 fragColor;
 const int LAYERS = 8;
 const float TILES = 10.0;      // 每格再切几刀，越小块越大
 const float GLYPHS = 4.0;
-const float BANDS = 24.0;      // 撕裂条带数
-const float TEAR = 0.055;      // 最大横向位移（占刀宽比例）
+const float BANDS = 18.0;      // 沿刀长切成几片
+const float TEAR = 0.090;      // 每一片最多侧移多少（贴图宽度比例）
 const float JUMP_HZ = 8.0;     // 每秒跳变次数：乱码要抽，不要平滑
 
 float hash11(float p) {
@@ -49,15 +49,29 @@ vec3 hsv2rgb(vec3 c) {
 void main() {
     float tick = floor(time * JUMP_HZ);
 
-    // —— 1) 横向撕裂：整块条带一起推
-    float band = floor(texCoord0.y * BANDS);
+    // —— 先转到"刀自己的坐标系"，再切
+    // 钻石剑贴图里刀身从左下斜到右上，所以：
+    //   along  = (u - v) / 2   沿刀长（剑柄 -> 剑尖）
+    //   across = (u + v) / 2   垂直刀身（刀宽方向）
+    // 刀长方向切条 = 垂直于刀身的一刀一刀；位移加在 across 上 = 切片整片横向挪开。
+    float along  = (texCoord0.x - texCoord0.y) * 0.5;
+    float across = (texCoord0.x + texCoord0.y) * 0.5;
+
+    float band = floor((along + 0.5) * BANDS);
     float rBand = hash11(band * 3.71 + tick * 7.13);
     float shift = (hash11(band * 1.37 + tick * 2.9) - 0.5) * 2.0 * TEAR;
-    shift *= step(0.62, rBand);          // 只有约四成条带被推
-    vec2 uv = vec2(fract(texCoord0.x + shift), texCoord0.y);
+    shift *= step(0.35, rBand);          // 约三分之二的切片会被推开
 
-    // —— 2) 整条丢帧：这条带子直接消失
-    float drop = step(0.86, hash11(band * 5.19 + tick * 3.33));
+    float across2 = across + shift;
+    // 反算回 UV。不环绕：挪出去的部分就是空的，于是留下缺口。
+    vec2 uv = vec2(along + across2, across2 - along);
+
+    // —— 整条丢帧：这条切片直接消失
+    float drop = step(0.90, hash11(band * 5.19 + tick * 3.33));
+
+    // 挪出贴图范围的直接判空（否则会采到边缘像素被拉伸成一丝）
+    float inBounds = step(0.0, uv.x) * step(uv.x, 1.0)
+                   * step(0.0, uv.y) * step(uv.y, 1.0);
 
     vec4 mask = texture(Sampler0, uv);
 
@@ -102,7 +116,7 @@ void main() {
     vec3 col = bg + acc * 1.7 * tint.rgb;
     col = col / (1.0 + max(col - 0.85, 0.0) * 1.4);
 
-    float a = mask.a * opacity * (1.0 - drop * 0.9);
+    float a = mask.a * opacity * inBounds * (1.0 - drop * 0.9);
     if (a < 0.02) {
         discard;
     }
