@@ -52,6 +52,10 @@ dependencies {
     // [mc:dependencies]
     minecraft "net.minecraftforge:forge:1.20.1-47.3.0"
 
+    // 私有渲染库（源码不在仓库里，工程在 D:\GoldenStar\mod构建\StarRender）。
+    // 编译期当普通库用；打包时把它的 class / 资源解进我们自己的 jar，玩家只需要装一个 jar。
+    compileOnly files('libs/starrender-0.1.0.jar')
+
     // 前置（运行时硬依赖）：SlashBlade: Resharped 与 SJAP。
     // 生产 jar 是 SRG 名，但附属自有成员名未混淆，编译期直接引用即可（不打包）。
     compileOnly files('libs/slashblade-1.20.1-1.1.23.jar')
@@ -82,6 +86,10 @@ jar {
             // 刀光星空渲染的 mixin；Forge 从 jar manifest 读这个键。
             "MixinConfigs": "silverstar.mixins.json",
         ])
+    }
+    // 把私有渲染库整个解进来（不含它的 MANIFEST，免得覆盖我们的）。
+    from(zipTree('libs/starrender-0.1.0.jar')) {
+        exclude 'META-INF/**'
     }
     finalizedBy 'reobfJar'
 }
