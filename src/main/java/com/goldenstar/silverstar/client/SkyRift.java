@@ -46,27 +46,31 @@ public final class SkyRift {
     /** 裂缝中线的仰角（度）。 */
     private static final float ELEV_DEG = 22.0F;
     /**
-     * 形状：上沿在中间拱起来 {@link #UP_DEG} 度，下沿几乎是一条平的（只在中间塌 {@link #SAG_DEG} 度）。
+     * 形状：一枚被硬撕开的裂口 —— 上沿高、下沿浅，两条边都长满尖刺，中间还有三道鼓包。
      *
-     * <p>这样摊开来看是一枚"上下不对称的叶子"：上沿是弧、下沿近乎直线，两端收成尖。
-     * 游戏里下沿就不会往下跌。</p>
+     * <p>{@code UP_DEG} / {@code DOWN_DEG} 是"没有尖刺时"的基准厚度；
+     * {@code THORN_AMP} 是尖刺能往上顶多少（相对基准），{@code BULGE_AMP} 是三道鼓包的幅度。</p>
      */
-    private static final float UP_DEG = 11.0F;
-    /** 下沿：正数往下塌，负数往上鼓。现在是 -1.2 —— 一条几乎平的、中间极轻上鼓的底边。 */
-    private static final float SAG_DEG = -1.2F;
+    private static final float UP_DEG = 3.0F;
+    private static final float DOWN_DEG = 1.4F;
+    private static final float THORN_AMP = 1.05F;
+    private static final float BULGE_AMP = 0.30F;
+    private static final float BULGE_COUNT = 1.5F;
+    /** 每侧尖刺的根数（每第 7 根甩出一根长须）。 */
+    private static final int THORN_COUNT = 30;
     /**
      * 边线本身在流动：8 个小波浪，幅度 ±0.75°，一个波走完整条边约 8 秒。
      *
      * <p>上沿、下沿用不同的相位各走各的——于是厚度在"呼吸"，不是整条一起平移；
      * 中间用线性混合过渡，避免在中线处出现折痕。</p>
      */
-    private static final float WAVE_AMP = 0.5F;
+    private static final float WAVE_AMP = 0.25F;
     private static final float WAVE_COUNT = 8.0F;
     private static final float WAVE_SPEED = 0.25F;
     /** 整条裂缝绕竖轴朝向哪个方位（度）；180 = 南边那片天。 */
     private static final float AZIMUTH_DEG = 180.0F;
-    /** 分段数。 */
-    private static final int SEGMENTS = 160;
+    /** 分段数：尖刺很细，段数少了会变成台阶，所以给到 600。 */
+    private static final int SEGMENTS = 600;
     /** 星河往一个方向流动的速度（UV/秒）。 */
     private static final float FLOW = 0.030F;
 
@@ -117,6 +121,7 @@ public final class SkyRift {
         float time = mc.level.getGameTime() * 0.05F;
         // 形状的起伏靠它往前爬：用真实时间，暂停时也不跳回原样。
         flowTime = (float) (System.nanoTime() / 1.0E9);
+        prepareFrame();
 
         PoseStack mv = RenderSystem.getModelViewStack();
         mv.pushPose();
@@ -257,6 +262,57 @@ public final class SkyRift {
     /** 每帧写入的时间（秒），形状函数读它让自己的起伏往前走。 */
     private static float flowTime;
 
+    /** 伪随机 0..1：同一份输入永远给同一个数，所以形状每帧稳定、只随时间呼吸。 */
+    private static float hash01(float x) {
+        float v = (float) Math.sin(x) * 43758.5453F;
+        return v - (float) Math.floor(v);
+    }
+
+    /** 每一帧算一次的尖刺形状缓存（按 s 等分取点）。 */
+    private static final float[] THORN_UP = new float[SEGMENTS + 1];
+    private static final float[] THORN_DOWN = new float[SEGMENTS + 1];
+    private static long thornFrame = Long.MIN_VALUE;
+
+    /** 每帧开头调一次：把这一帧两条边的尖刺轮廓算出来，后面所有绘制直接查表。 */
+    private static void prepareFrame() {
+        long now = (long) (flowTime * 60.0F);
+        if (now == thornFrame) {
+            return;
+        }
+        thornFrame = now;
+        for (int i = 0; i <= SEGMENTS; i++) {
+            float s = i / (float) SEGMENTS;
+            THORN_UP[i] = thorn(s, 0);
+            THORN_DOWN[i] = thorn(s, 1);
+        }
+    }
+
+    /** 某一侧、某处的尖刺高度（0 = 没有尖，1 = 一根完整的尖）。 */
+    private static float thorn(float s, int side) {
+        float total = 0.0F;
+        float seed = side == 0 ? 11.3F : 57.7F;
+        for (int i = 0; i < THORN_COUNT; i++) {
+            float c = (i + 0.5F) / THORN_COUNT + (hash01(seed + i * 3.7F) - 0.5F) * 0.024F;
+            float w = 0.004F + 0.007F * hash01(seed + i * 5.1F + 1.7F);
+            float a = 0.30F + 0.70F * hash01(seed + i * 7.9F + 3.1F);
+            if (i % 7 == 3) {
+                // 每隔几根甩出一根又细又长的须
+                a *= 1.9F;
+                w *= 0.5F;
+            }
+            // 尖刺在原地"呼吸"：长短伸缩，但位置不动。
+            a *= 1.0F + 0.22F * (float) Math.sin(flowTime * 0.9F + i * 1.7F);
+            float d = (s - c) / w;
+            total += a * (float) Math.exp(-d * d);
+        }
+        return total;
+    }
+
+    /** 三道鼓包：整条裂口不是等宽的，中间有三段是涨开的。 */
+    private static float bulge(float s) {
+        return 1.0F + BULGE_AMP * (float) Math.sin((s * BULGE_COUNT * 2.0F) * Math.PI + 0.6F);
+    }
+
     /** 沿线传播的一道正弦：{@code s} 往右走，相位随时间推进 —— 起伏就"流"起来了。 */
     private static float travelling(float s, float phase, float ampDeg, float waves, float speed) {
         return ampDeg * (float) Math.sin((s * waves - flowTime * speed) * Math.PI * 2.0 + phase);
@@ -277,23 +333,29 @@ public final class SkyRift {
      */
     private static float[] onDomeAt(float s, float frac, Vec3 eye) {
         float az = (float) Math.toRadians((s - 0.5F) * SWEEP_DEG + AZIMUTH_DEG);
-        float env = envelope(s);
-        // 上沿往上拱 UP_DEG，下沿只塌 SAG_DEG —— 摊开看是"上弧下平"的叶子。
-        float topElev = ELEV_DEG + UP_DEG * env;
-        float botElev = ELEV_DEG - SAG_DEG * env;
+        float env = envelope(s) * bulge(s);
+
+        // 上沿比下沿厚；两条边各自被尖刺顶出去（尖刺细、位置固定，只随时间伸缩）。
+        int idx = Math.max(0, Math.min(SEGMENTS, Math.round(s * SEGMENTS)));
+        float upThorn = THORN_UP[idx];
+        float downThorn = THORN_DOWN[idx];
+        float thicknessUp = UP_DEG * env * (1.0F + THORN_AMP * upThorn);
+        float thicknessDown = DOWN_DEG * env * (1.0F + THORN_AMP * 0.8F * downThorn);
+
+        // 一点点正在流动的起伏，别让它像一张静态贴纸。
+        float rippleUp = travelling(s, 0.0F, WAVE_AMP, WAVE_COUNT, WAVE_SPEED);
+        float rippleDown = travelling(s, 2.2F, WAVE_AMP * 0.4F, WAVE_COUNT, WAVE_SPEED);
+
+        float topElev = ELEV_DEG + thicknessUp + rippleUp;
+        float botElev = ELEV_DEG - thicknessDown + rippleDown;
+
         float blend = (frac + 1.0F) * 0.5F;   // 0 = 下沿，1 = 上沿
         if (blend < 0.0F) {
             blend = 0.0F;
         } else if (blend > 1.0F) {
             blend = 1.0F;
         }
-        float base = botElev + (topElev - botElev) * blend;
-
-        // 上沿、下沿各自一道平滑波浪；中间按 blend 混合，接缝处不折。
-        float rippleUp = travelling(s, 0.0F, WAVE_AMP, WAVE_COUNT, WAVE_SPEED);
-        float rippleDown = travelling(s, 2.2F, WAVE_AMP * 0.4F, WAVE_COUNT, WAVE_SPEED);
-        float ripple = rippleDown + (rippleUp - rippleDown) * blend;
-        float elev = (float) Math.toRadians(base + ripple);
+        float elev = (float) Math.toRadians(botElev + (topElev - botElev) * blend);
 
         float cosE = (float) Math.cos(elev);
         float x = cosE * (float) Math.sin(az) * RADIUS;
