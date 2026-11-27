@@ -41,6 +41,8 @@ public final class StarShaders {
 
     /** 最朴素的一份程序：只把顶点色画出来，不采贴图、不管光照。给天上那道裂缝的底色用。 */
     private static final ResourceLocation ID_SOLID = new ResourceLocation(Silverstar.MODID, "star_solid");
+    /** 描边：贴图给形状（alpha）、顶点给颜色。 */
+    private static final ResourceLocation ID_EDGE = new ResourceLocation(Silverstar.MODID, "star_edge");
 
     private StarShaders() {
     }
@@ -68,6 +70,11 @@ public final class StarShaders {
     /** 纯顶点色那套程序（裂缝的深蓝底）。 */
     public static ShaderInstance solid() {
         return PROGRAMS.get(ID_SOLID);
+    }
+
+    /** 描边那一份程序（贴图取形状、顶点取颜色）。 */
+    public static ShaderInstance edge() {
+        return PROGRAMS.get(ID_EDGE);
     }
 
     /**
@@ -272,6 +279,20 @@ public final class StarShaders {
         register(event, ID_DIM);
         register(event, ID_ARC_BLUE);
         registerSolid(event);
+        registerEdge(event);
+    }
+
+    /** 描边那份：位置 + 颜色 + UV0（不采光照、不算法线）。 */
+    private static void registerEdge(RegisterShadersEvent event) {
+        try {
+            event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(), ID_EDGE,
+                            DefaultVertexFormat.POSITION_COLOR_TEX),
+                    shader -> PROGRAMS.put(ID_EDGE, shader)
+            );
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to load shader " + ID_EDGE, e);
+        }
     }
 
     /**

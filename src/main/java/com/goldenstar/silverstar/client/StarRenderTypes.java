@@ -60,6 +60,27 @@ public final class StarRenderTypes {
     }
 
     /**
+     * 裂缝的那圈描边：贴图给形状（一条细带），顶点给颜色，加法叠在星空上。
+     */
+    public static RenderType edge(ResourceLocation sheet) {
+        return CACHE.computeIfAbsent("edge@" + sheet, key -> RenderType.create(
+                "silverstar_stars_edge",
+                DefaultVertexFormat.POSITION_COLOR_TEX,
+                VertexFormat.Mode.TRIANGLES,
+                8192,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(StarShaders::edge))
+                        .setTextureState(new RenderStateShard.TextureStateShard(sheet, false, false))
+                        .setTransparencyState(ADDITIVE)
+                        .setDepthTestState(LEQUAL_DEPTH)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)));
+    }
+
+    /**
      * 天上那道裂缝的底色：纯顶点色、不采贴图、不测深度。
      *
      * <p>为什么不用原版现成的 {@code entityTranslucentEmissive}：在这个时机（{@code AFTER_LEVEL}）

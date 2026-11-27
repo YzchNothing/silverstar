@@ -39,6 +39,10 @@ public final class SkyRift {
     private static final ResourceLocation RIFT_MASK =
             new ResourceLocation(Silverstar.MODID, "textures/misc/sky_rift_mask.png");
 
+    /** 由 tools/make_rift_edge.py 从遮罩里抠出来的那圈描边。 */
+    private static final ResourceLocation RIFT_EDGE =
+            new ResourceLocation(Silverstar.MODID, "textures/misc/sky_rift_edge.png");
+
     /** 这块「天空贴片」覆盖的方位角、仰角范围，由 tools/rift_warp.py 生成的 json 决定。 */
     private static final ResourceLocation MASK_RANGE =
             new ResourceLocation(Silverstar.MODID, "sky_rift_mask.json");
@@ -80,6 +84,8 @@ public final class SkyRift {
     private static final int EDGE_R = 198;
     private static final int EDGE_G = 236;
     private static final int EDGE_B = 255;
+    /** 描边整体的浓淡（0~255）。 */
+    private static final int EDGE_ALPHA = 220;
     /** 边有多宽：占该侧半宽的比例（剩下的是洞口）。 */
     private static final float EDGE_SHARE = 0.16F;
     /** 边上光斑的移动速度（每秒走几段）。 */
@@ -140,6 +146,11 @@ public final class SkyRift {
             emitPatch(buffers.getBuffer(starType), eye);
             buffers.endBatch(starType);
 
+            // 沿着轮廓的那圈描边
+            RenderType edgeType = StarRenderTypes.edge(RIFT_EDGE);
+            emitEdgePatch(buffers.getBuffer(edgeType), eye, EDGE_ALPHA);
+            buffers.endBatch(edgeType);
+
             if (!loggedOk) {
                 loggedOk = true;
                 float[] p = onDome(0.5F, 1, eye);
@@ -166,6 +177,45 @@ public final class SkyRift {
             mv.popPose();
             RenderSystem.applyModelViewMatrix();
         }
+    }
+
+    /**
+     * 沿着裂缝轮廓的那圈描边。
+     *
+     * <p>几何跟星空层完全一样（同一块贴片、同一套 UV），只是换了着色器和贴图：
+     * 那张图的 alpha 就是"边界那一圈"，颜色走顶点色，于是描边能跟着形状一起弯。</p>
+     */
+    private static void emitEdgePatch(VertexConsumer vc, Vec3 eye, int alpha) {
+        for (int i = 0; i < GRID_U; i++) {
+            float s0 = i / (float) GRID_U;
+            float s1 = (i + 1) / (float) GRID_U;
+            for (int j = 0; j < GRID_V; j++) {
+                float f0 = -1.0F + 2.0F * j / GRID_V;
+                float f1 = -1.0F + 2.0F * (j + 1) / GRID_V;
+
+                float v0 = 1.0F - (f0 + 1.0F) * 0.5F;
+                float v1 = 1.0F - (f1 + 1.0F) * 0.5F;
+
+                float[] a = onDomeAt(s0, f0, eye);
+                float[] b = onDomeAt(s1, f0, eye);
+                float[] c = onDomeAt(s1, f1, eye);
+                float[] d = onDomeAt(s0, f1, eye);
+
+                edgeVertex(vc, alpha, a[0], a[1], a[2], s0, v0);
+                edgeVertex(vc, alpha, b[0], b[1], b[2], s1, v0);
+                edgeVertex(vc, alpha, c[0], c[1], c[2], s1, v1);
+
+                edgeVertex(vc, alpha, a[0], a[1], a[2], s0, v0);
+                edgeVertex(vc, alpha, c[0], c[1], c[2], s1, v1);
+                edgeVertex(vc, alpha, d[0], d[1], d[2], s0, v1);
+            }
+        }
+    }
+
+    /** 描边顶点：格式是 POSITION_COLOR_TEX，所以只喂位置、颜色、UV 三样。 */
+    private static void edgeVertex(VertexConsumer vc, int alpha,
+                                   float x, float y, float z, float u, float v) {
+        vc.vertex(x, y, z).color(EDGE_R, EDGE_G, EDGE_B, alpha).uv(u, v).endVertex();
     }
 
     /**
