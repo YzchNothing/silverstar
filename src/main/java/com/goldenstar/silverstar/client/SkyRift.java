@@ -50,8 +50,15 @@ public final class SkyRift {
     /** 最宽处，从中线往上 / 往下各多少度（中间最厚、两端收尖的叶片形）。 */
     private static final float UP_DEG = 6.0F;
     private static final float DOWN_DEG = 6.0F;
-    /** 边缘的起伏强度：0 = 完全平滑的曲线，1 = 撕裂锯齿。 */
-    private static final float RIPPLE = 0.18F;
+    /**
+     * 边线本身在流动：8 个小波浪，幅度 ±0.75°，一个波走完整条边约 8 秒。
+     *
+     * <p>上沿、下沿用不同的相位各走各的——于是厚度在"呼吸"，不是整条一起平移；
+     * 中间用线性混合过渡，避免在中线处出现折痕。</p>
+     */
+    private static final float WAVE_AMP = 0.75F;
+    private static final float WAVE_COUNT = 8.0F;
+    private static final float WAVE_SPEED = 1.0F;
     /** 整条裂缝绕竖轴朝向哪个方位（度）；180 = 南边那片天。 */
     private static final float AZIMUTH_DEG = 180.0F;
     /** 分段数。 */
@@ -104,6 +111,8 @@ public final class SkyRift {
 
         Vec3 eye = event.getCamera().getPosition();
         float time = mc.level.getGameTime() * 0.05F;
+        // 形状的起伏靠它往前爬：用真实时间，暂停时也不跳回原样。
+        flowTime = (float) (System.nanoTime() / 1.0E9);
 
         PoseStack mv = RenderSystem.getModelViewStack();
         mv.pushPose();
@@ -241,11 +250,12 @@ public final class SkyRift {
         return (float) Math.pow(Math.sin(Math.PI * s), 0.62);
     }
 
-    /** 轻微起伏：三条不同频率的正弦叠加，强度由 RIPPLE 控制（0 = 完全平滑）。 */
-    private static float noise(float s, float phase) {
-        return RIPPLE * (0.55F * (float) Math.sin(s * Math.PI * 5.3F + phase)
-                + 0.30F * (float) Math.sin(s * Math.PI * 11.9F + phase * 1.7F + 1.1F)
-                + 0.15F * (float) Math.sin(s * Math.PI * 23.7F + phase * 2.3F + 2.7F));
+    /** 每帧写入的时间（秒），形状函数读它让自己的起伏往前走。 */
+    private static float flowTime;
+
+    /** 沿线传播的一道正弦：{@code s} 往右走，相位随时间推进 —— 起伏就"流"起来了。 */
+    private static float travelling(float s, float phase, float ampDeg, float waves, float speed) {
+        return ampDeg * (float) Math.sin((s * waves - flowTime * speed) * Math.PI * 2.0 + phase);
     }
 
     /**
@@ -266,13 +276,18 @@ public final class SkyRift {
         float env = envelope(s);
 
         boolean up = frac >= 0.0F;
-        float half = (up ? UP_DEG : DOWN_DEG) * env * (1.0F + 0.36F * noise(s, up ? 0.4F : 2.1F));
+        float half = (up ? UP_DEG : DOWN_DEG) * env;
         if (half < 0.0F) {
             half = 0.0F;
         }
-        // 中线只做一个很浅的拱 + 极轻微的起伏：看上去是「微微弯曲」，不是浪。
+        // 中线：一个很浅的拱（微微弯曲），波浪交给下面两条边各自去走。
         float bow = BOW_DEG * (float) Math.sin(Math.PI * s);
-        float elev = (float) Math.toRadians(ELEV_DEG + bow + 0.9F * noise(s, 0.9F))
+        // 上沿、下沿各自一道平滑波浪；中间按 frac 线性混合，接缝处不折。
+        float rippleUp = travelling(s, 0.0F, WAVE_AMP, WAVE_COUNT, WAVE_SPEED);
+        float rippleDown = travelling(s, 2.2F, WAVE_AMP, WAVE_COUNT, WAVE_SPEED);
+        float blend = (frac + 1.0F) * 0.5F;
+        float ripple = rippleDown + (rippleUp - rippleDown) * blend;
+        float elev = (float) Math.toRadians(ELEV_DEG + bow + ripple)
                 + (float) Math.toRadians(frac * half);
 
         float cosE = (float) Math.cos(elev);
