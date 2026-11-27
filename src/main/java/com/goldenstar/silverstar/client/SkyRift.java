@@ -45,18 +45,21 @@ public final class SkyRift {
     private static final float SWEEP_DEG = 170.0F;
     /** 裂缝中线的仰角（度）。 */
     private static final float ELEV_DEG = 22.0F;
-    /** 中线整体向上拱起多少度——「微微弯曲」就是它。 */
-    private static final float BOW_DEG = 1.0F;
-    /** 最宽处，从中线往上 / 往下各多少度（中间最厚、两端收尖的叶片形）。 */
+    /**
+     * 形状：上沿在中间拱起来 {@link #UP_DEG} 度，下沿几乎是一条平的（只在中间塌 {@link #SAG_DEG} 度）。
+     *
+     * <p>这样摊开来看是一枚"上下不对称的叶子"：上沿是弧、下沿近乎直线，两端收成尖。
+     * 游戏里下沿就不会往下跌。</p>
+     */
     private static final float UP_DEG = 6.0F;
-    private static final float DOWN_DEG = 6.0F;
+    private static final float SAG_DEG = 0.8F;
     /**
      * 边线本身在流动：8 个小波浪，幅度 ±0.75°，一个波走完整条边约 8 秒。
      *
      * <p>上沿、下沿用不同的相位各走各的——于是厚度在"呼吸"，不是整条一起平移；
      * 中间用线性混合过渡，避免在中线处出现折痕。</p>
      */
-    private static final float WAVE_AMP = 0.75F;
+    private static final float WAVE_AMP = 0.5F;
     private static final float WAVE_COUNT = 8.0F;
     private static final float WAVE_SPEED = 0.25F;
     /** 整条裂缝绕竖轴朝向哪个方位（度）；180 = 南边那片天。 */
@@ -274,21 +277,22 @@ public final class SkyRift {
     private static float[] onDomeAt(float s, float frac, Vec3 eye) {
         float az = (float) Math.toRadians((s - 0.5F) * SWEEP_DEG + AZIMUTH_DEG);
         float env = envelope(s);
-
-        boolean up = frac >= 0.0F;
-        float half = (up ? UP_DEG : DOWN_DEG) * env;
-        if (half < 0.0F) {
-            half = 0.0F;
+        // 上沿往上拱 UP_DEG，下沿只塌 SAG_DEG —— 摊开看是"上弧下平"的叶子。
+        float topElev = ELEV_DEG + UP_DEG * env;
+        float botElev = ELEV_DEG - SAG_DEG * env;
+        float blend = (frac + 1.0F) * 0.5F;   // 0 = 下沿，1 = 上沿
+        if (blend < 0.0F) {
+            blend = 0.0F;
+        } else if (blend > 1.0F) {
+            blend = 1.0F;
         }
-        // 中线：一个很浅的拱（微微弯曲），波浪交给下面两条边各自去走。
-        float bow = BOW_DEG * (float) Math.sin(Math.PI * s);
-        // 上沿、下沿各自一道平滑波浪；中间按 frac 线性混合，接缝处不折。
+        float base = botElev + (topElev - botElev) * blend;
+
+        // 上沿、下沿各自一道平滑波浪；中间按 blend 混合，接缝处不折。
         float rippleUp = travelling(s, 0.0F, WAVE_AMP, WAVE_COUNT, WAVE_SPEED);
-        float rippleDown = travelling(s, 2.2F, WAVE_AMP, WAVE_COUNT, WAVE_SPEED);
-        float blend = (frac + 1.0F) * 0.5F;
+        float rippleDown = travelling(s, 2.2F, WAVE_AMP * 0.4F, WAVE_COUNT, WAVE_SPEED);
         float ripple = rippleDown + (rippleUp - rippleDown) * blend;
-        float elev = (float) Math.toRadians(ELEV_DEG + bow + ripple)
-                + (float) Math.toRadians(frac * half);
+        float elev = (float) Math.toRadians(base + ripple);
 
         float cosE = (float) Math.cos(elev);
         float x = cosE * (float) Math.sin(az) * RADIUS;
