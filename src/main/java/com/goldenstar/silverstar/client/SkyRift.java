@@ -56,22 +56,16 @@ public final class SkyRift {
     private static final float FLOW = 0.030F;
 
     /**
-     * 光幕的底色：直接取纯银星那段「青色—深蓝色循环」里**最深的那一端**。
+     * 光幕的底色 = 纯银星星空底色「青色—深蓝色循环」里最深的那一端，**照抄成常数**。
      *
-     * <p>底色在着色器里是 {@code sin(2π·pulse + 相位) × 振幅 + 中点}，
-     * 所以每一通道的最低点就是 {@code 中点 - |振幅|}。这里照抄这条公式，
-     * 参数从 {@link StarRender#FALLBACK_SILVER} 取——刀的 json 一改，这里跟着变。</p>
+     * <p>抄的就是这几个数：中点 (0.10, 0.225, 0.30) 减振幅 (0.00, 0.075, 0.05)
+     * = (0.10, 0.15, 0.25)，换成 0–255 就是 (26, 38, 64)，{@code #1A2640}。</p>
+     *
+     * <p>它是副本，不跟刀的 json 联动——以后那边改了，这里要手动改。</p>
      */
-    private static int deepBlue(int channel) {
-        float base = StarRender.FALLBACK_SILVER.bgBase()[channel];
-        float amp = Math.abs(StarRender.FALLBACK_SILVER.bgAmp()[channel]);
-        float value = Math.max(0.0F, base - amp);
-        return Math.round(value * 255.0F);
-    }
-
-    private static final int VOID_R = deepBlue(0);
-    private static final int VOID_G = deepBlue(1);
-    private static final int VOID_B = deepBlue(2);
+    private static final int VOID_R = 26;
+    private static final int VOID_G = 38;
+    private static final int VOID_B = 64;
 
     private SkyRift() {
     }
