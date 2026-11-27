@@ -57,3 +57,7 @@ docs/开发笔记.md
 # _polys.json / _vts.json 是从 sange.obj 解析出来的中间数据（可用脚本重新生成），
 # 而且里头是第三方模型的几何数据，不进仓库。
 _材质/**/_*.json
+# ---- 例外：私有渲染库（我们自己的代码，可以随仓库分发） ----
+# 源码在 D:\GoldenStar\mod构建\StarRender（不进任何仓库）；这里只放它编译出来的 jar，
+# 构建时由 build.gradle 解包合并进 mod jar，玩家仍然只装一个 jar。
+!libs/starrender-*.jar
