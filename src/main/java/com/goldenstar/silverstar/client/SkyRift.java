@@ -46,7 +46,7 @@ public final class SkyRift {
     /** 裂缝中线的仰角（度）。 */
     private static final float ELEV_DEG = 22.0F;
     /** 中线整体向上拱起多少度——「微微弯曲」就是它。 */
-    private static final float BOW_DEG = 2.6F;
+    private static final float BOW_DEG = 1.0F;
     /** 最宽处，从中线往上 / 往下各多少度（中间最厚、两端收尖的叶片形）。 */
     private static final float UP_DEG = 6.0F;
     private static final float DOWN_DEG = 6.0F;
@@ -58,7 +58,7 @@ public final class SkyRift {
      */
     private static final float WAVE_AMP = 0.75F;
     private static final float WAVE_COUNT = 8.0F;
-    private static final float WAVE_SPEED = 1.0F;
+    private static final float WAVE_SPEED = 0.25F;
     /** 整条裂缝绕竖轴朝向哪个方位（度）；180 = 南边那片天。 */
     private static final float AZIMUTH_DEG = 180.0F;
     /** 分段数。 */
