@@ -55,10 +55,23 @@ public final class SkyRift {
     /** 星河往一个方向流动的速度（UV/秒）。 */
     private static final float FLOW = 0.030F;
 
-    /** 深蓝的底色（青-深蓝循环里的深蓝段），完全不透明。 */
-    private static final int VOID_R = 9;
-    private static final int VOID_G = 20;
-    private static final int VOID_B = 74;
+    /**
+     * 光幕的底色：直接取纯银星那段「青色—深蓝色循环」里**最深的那一端**。
+     *
+     * <p>底色在着色器里是 {@code sin(2π·pulse + 相位) × 振幅 + 中点}，
+     * 所以每一通道的最低点就是 {@code 中点 - |振幅|}。这里照抄这条公式，
+     * 参数从 {@link StarRender#FALLBACK_SILVER} 取——刀的 json 一改，这里跟着变。</p>
+     */
+    private static int deepBlue(int channel) {
+        float base = StarRender.FALLBACK_SILVER.bgBase()[channel];
+        float amp = Math.abs(StarRender.FALLBACK_SILVER.bgAmp()[channel]);
+        float value = Math.max(0.0F, base - amp);
+        return Math.round(value * 255.0F);
+    }
+
+    private static final int VOID_R = deepBlue(0);
+    private static final int VOID_G = deepBlue(1);
+    private static final int VOID_B = deepBlue(2);
 
     private SkyRift() {
     }
