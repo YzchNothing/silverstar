@@ -29,8 +29,17 @@ import java.io.IOException;
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CosmicItemRender {
+    /** 照搬版的遮罩：在物品图集里的 sprite 名（文件在 textures/item/neo/mask.png）。 */
+    public static final ResourceLocation NEO_MASK_SPRITE =
+            new ResourceLocation(Silverstar.MODID, "item/neo/mask");
+    /** 星屑字形条带（160×64，10 段），走 Sampler1。 */
+    public static final ResourceLocation GLYPHS =
+            new ResourceLocation(Silverstar.MODID, "textures/item/cosmic_glyphs.png");
+
     /** 试验品物品 id。 */
     private static final ResourceLocation ITEM_ID = new ResourceLocation(Silverstar.MODID, "cosmic_demo");
+    /** 照搬试验品物品 id。 */
+    private static final ResourceLocation NEO_ITEM_ID = new ResourceLocation(Silverstar.MODID, "sec_demo");
 
     /** 遮罩贴图：白色 + alpha 就是剑的形状，星云只画在 alpha 里。 */
     public static final ResourceLocation MASK =
@@ -98,9 +107,15 @@ public final class CosmicItemRender {
         event.getModels().replaceAll((key, original) -> {
             boolean match = key.getNamespace().equals(ITEM_ID.getNamespace())
                     && key.getPath().startsWith(ITEM_ID.getPath());
+            boolean neoMatch = key.getNamespace().equals(NEO_ITEM_ID.getNamespace())
+                    && key.getPath().startsWith(NEO_ITEM_ID.getPath());
             if (match) {
                 hits[0]++;
-                return new CosmicItemModel(original);
+                return new CosmicItemModel(original, false);
+            }
+            if (neoMatch) {
+                hits[0]++;
+                return new CosmicItemModel(original, true);
             }
             return original;
         });
@@ -235,7 +250,10 @@ public final class CosmicItemRender {
                     false,
                     RenderType.CompositeState.builder()
                             .setShaderState(new RenderStateShard.ShaderStateShard(() -> neo))
-                            .setTextureState(new RenderStateShard.TextureStateShard(NEO_ATLAS, false, false))
+                            .setTextureState(RenderStateShard.MultiTextureStateShard.builder()
+                                    .add(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS, false, false)
+                                    .add(GLYPHS, false, false)
+                                    .build())
                             .setTransparencyState(SOLID_BLEND)
                             .setDepthTestState(LEQUAL_DEPTH)
                             .setCullState(NO_CULL)

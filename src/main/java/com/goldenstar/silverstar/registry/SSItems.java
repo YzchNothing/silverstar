@@ -22,6 +22,14 @@ public final class SSItems {
     public static final RegistryObject<Item> COSMIC_DEMO = ITEMS.register("cosmic_demo",
             () -> new SwordItem(Tiers.DIAMOND, 3, -2.4F, new Item.Properties()));
 
+    /**
+     * 照搬试验品 {@code sec_demo}：贴图与遮罩都用对方那套，用来比对「视觉是否一模一样」。
+     *
+     * <p>数值随便：它只是画法试验，不是要玩的刀。</p>
+     */
+    public static final RegistryObject<Item> SEC_DEMO = ITEMS.register("sec_demo",
+            () -> new SwordItem(Tiers.DIAMOND, 3, -2.4F, new Item.Properties()));
+
     private SSItems() {
     }
 }

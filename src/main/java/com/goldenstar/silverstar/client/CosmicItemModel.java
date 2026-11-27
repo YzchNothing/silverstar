@@ -1,5 +1,6 @@
 package com.goldenstar.silverstar.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -35,8 +36,16 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
     private static final float CENTRE = 0.5F;
 
     public CosmicItemModel(BakedModel original) {
-        super(original);
+        this(original, false);
     }
+
+    public CosmicItemModel(BakedModel original, boolean neoMode) {
+        super(original);
+        this.neoMode = neoMode;
+    }
+
+    /** true = 照搬模式：本体照原样画，上面只叠一层「遮罩决定 alpha」的 cosmic_neo。 */
+    private final boolean neoMode;
 
     /**
      * 关键一步：原版在画物品前会先问模型"这个视角该怎么摆"（{@code applyTransform}），
@@ -60,6 +69,14 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
     public List<BakedModel> getRenderPasses(ItemStack stack, boolean fabulous) {
         List<BakedQuad> quads = originalModel.getQuads(null, null, RandomSource.create(42L),
                 ModelData.EMPTY, null);
+        if (neoMode) {
+            // 照搬模式：本体照原样（对方那张剑贴图），上面叠一层 cosmic_neo；
+            // 那一层的 UV 不是「0~1」也不是本体贴图，而是遮罩 sprite 在图集里的矩形——
+            // 对方的着色器正是拿 texCoord0 直接当遮罩来采样的。
+            return List.of(
+                    originalModel,
+                    new Layer(originalModel, maskRemap(quads), CosmicItemRender.neoType()));
+        }
         if (HIDE_ORIGINAL) {
             return List.of(
                     new Layer(originalModel, remap(quads, 1.0F, 0.0F, 1.01F), CosmicItemRender.neoType()),
@@ -117,6 +134,42 @@ public final class CosmicItemModel extends BakedModelWrapper<BakedModel> {
                 dst[base] = Float.floatToRawIntBits(qx);
                 dst[base + 1] = Float.floatToRawIntBits(qy);
                 dst[base + 2] = Float.floatToRawIntBits(qz);
+            }
+            out.add(new BakedQuad(dst, quad.getTintIndex(), quad.getDirection(), sprite, quad.isShade()));
+        }
+        return out;
+    }
+
+    /**
+     * 把四边形 UV 换成「遮罩贴图在图集里的那块矩形」。
+     *
+     * <p>本体贴图与遮罩是两张不同的图，但它们在图集里各占一块矩形；先把顶点 UV 还原成
+     * 0~1 的贴图局部坐标，再映射到遮罩那块矩形上，着色器就用它当遮罩了。</p>
+     */
+    private static List<BakedQuad> maskRemap(List<BakedQuad> source) {
+        TextureAtlasSprite maskSprite = Minecraft.getInstance()
+                .getTextureAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)
+                .apply(CosmicItemRender.NEO_MASK_SPRITE);
+        float mu0 = maskSprite.getU0();
+        float mu1 = maskSprite.getU1();
+        float mv0 = maskSprite.getV0();
+        float mv1 = maskSprite.getV1();
+
+        List<BakedQuad> out = new ArrayList<>(source.size());
+        for (BakedQuad quad : source) {
+            int[] src = quad.getVertices();
+            int[] dst = src.clone();
+            TextureAtlasSprite sprite = quad.getSprite();
+            float u0 = sprite.getU0();
+            float v0 = sprite.getV0();
+            float du = Math.max(sprite.getU1() - u0, 1.0E-6F);
+            float dv = Math.max(sprite.getV1() - v0, 1.0E-6F);
+            for (int v = 0; v < 4; v++) {
+                int base = v * 8;
+                float u = (Float.intBitsToFloat(src[base + 4]) - u0) / du;
+                float vv = (Float.intBitsToFloat(src[base + 5]) - v0) / dv;
+                dst[base + 4] = Float.floatToRawIntBits(mu0 + (mu1 - mu0) * u);
+                dst[base + 5] = Float.floatToRawIntBits(mv0 + (mv1 - mv0) * vv);
             }
             out.add(new BakedQuad(dst, quad.getTintIndex(), quad.getDirection(), sprite, quad.isShade()));
         }

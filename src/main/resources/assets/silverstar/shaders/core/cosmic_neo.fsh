@@ -216,7 +216,7 @@ float cosmicShape18(vec2 uv) {
 
 void main(void)
 {
-    vec4 mask = texture(Sampler0, texture0.xy + texCoord0.xy * texture0.zw);
+    vec4 mask = texture(Sampler0, texCoord0.xy);
     float oneOverExternalScale = 1.0 / externalScale;
     int uvtiles = 16;
 
@@ -443,7 +443,7 @@ void main(void)
                 vec2 cosmictex;
                 cosmictex.x = umin * (1.0 - oru) + umax * oru;
                 cosmictex.y = vmin * (1.0 - orv) + vmax * orv;
-                vec4 tcol = texture(Sampler0, cosmictex);
+                vec4 tcol = texture(Sampler1, cosmictex);
 
                 float layerAlpha = float(i + 1) / float(planeLayers);
                 float a = tcol.r * layerAlpha;
@@ -791,7 +791,7 @@ void main(void)
                 float vmax = 0.5;
                 cosmictex.x = umin * (1.0 - oru) + umax * oru;
                 cosmictex.y = vmin * (1.0 - orv) + vmax * orv;
-                tcol = texture(Sampler0, cosmictex);
+                tcol = texture(Sampler1, cosmictex);
                 float a = tcol.r * (0.5 + (1.0 / mult) * 1.0) * (1.0 - smoothstep(0.15, 0.48, abs(rawv - 0.5)));
 
                 vec3 starColor = vec3(0.0);

@@ -16,6 +16,7 @@ public final class SSCreativeTabs {
     public static void buildContents(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SSItems.COSMIC_DEMO);
+            event.accept(SSItems.SEC_DEMO);
         }
     }
 }
