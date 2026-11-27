@@ -81,7 +81,14 @@ public final class SkyRift {
     private static boolean loggedOk;
     private static boolean loggedFail;
 
-    @SubscribeEvent
+    /**
+     * 优先级 HIGH：必须比 {@link StarDeferred} 先跑。
+     *
+     * <p>两者都画在 {@code AFTER_LEVEL}，但光幕在 180 格外、刀在眼前。刀身那层星空不写深度
+     * （我们的类型只有颜色写入），所以谁后画谁就糊在谁上面——曾经的表现是"光幕把刀盖掉"。
+     * 让光幕先画、刀后画，刀自然压在光幕上面。</p>
+     */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGH)
     public static void onStage(RenderLevelStageEvent event) {
         // 画在「整个世界画完之后」：这时天空、地形、云都在屏上了，我们只是往上面补一层。
         // 深度测试开着但不写深度 —— 山会自然挡住它，它也不会给后面的东西挖洞。
