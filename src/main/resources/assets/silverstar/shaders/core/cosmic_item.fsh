@@ -13,7 +13,7 @@ uniform sampler2D Sampler1;   // 星点图集：16x64，竖排 4 颗
 uniform vec4 ColorModulator;
 uniform float time;
 uniform float opacity;
-uniform vec3 tint;
+uniform vec4 tint;
 
 in float vertexDistance;
 in vec4 vertexColor;
@@ -83,7 +83,7 @@ void main() {
         acc += starCol * s * on * layerAlpha;
     }
 
-    vec3 col = bg + acc * 1.35 * tint;
+    vec3 col = bg + acc * 1.35 * tint.rgb;
     col = col / (1.0 + max(col - 0.8, 0.0) * 1.2);   // 亮处软收口，别糊成白团
 
     float a = mask.a * opacity;
