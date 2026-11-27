@@ -39,11 +39,14 @@ public final class SkyRift {
     private static final ResourceLocation RIFT_MASK =
             new ResourceLocation(Silverstar.MODID, "textures/misc/sky_rift_mask.png");
 
-    /** 这块「天空贴片」覆盖的方位角、仰角范围（必须与 tools/make_rift_mask.py 一致）。 */
-    private static final float AZ_LO = 110.0F;
-    private static final float AZ_HI = 250.0F;
-    private static final float EL_LO = -10.0F;
-    private static final float EL_HI = 70.0F;
+    /** 这块「天空贴片」覆盖的方位角、仰角范围，由 tools/rift_warp.py 生成的 json 决定。 */
+    private static final ResourceLocation MASK_RANGE =
+            new ResourceLocation(Silverstar.MODID, "sky_rift_mask.json");
+    private static float AZ_LO = 110.0F;
+    private static float AZ_HI = 250.0F;
+    private static float EL_LO = -10.0F;
+    private static float EL_HI = 70.0F;
+    private static boolean rangeTried;
     /** 贴片切多少段：够贴住形变就行，太多只是白烧顶点。 */
     private static final int GRID_U = 192;
     private static final int GRID_V = 48;
@@ -274,12 +277,36 @@ public final class SkyRift {
     }
 
     /**
+     * 读一次「这张遮罩覆盖多少角度」。tools/rift_warp.py 生成遮罩时会同时写一份 json，
+     * 两边用同一组数才不会错位；读不到就用默认值。
+     */
+    private static void loadRange() {
+        if (rangeTried) {
+            return;
+        }
+        rangeTried = true;
+        try (java.io.InputStream in = Minecraft.getInstance().getResourceManager()
+                .getResource(MASK_RANGE).orElseThrow().open()) {
+            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseReader(
+                    new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            AZ_LO = root.get("azLo").getAsFloat();
+            AZ_HI = root.get("azHi").getAsFloat();
+            EL_LO = root.get("elLo").getAsFloat();
+            EL_HI = root.get("elHi").getAsFloat();
+            LOG.info("rift range: az {}..{}, el {}..{}", AZ_LO, AZ_HI, EL_LO, EL_HI);
+        } catch (Throwable failure) {
+            LOG.warn("rift range json missing, using defaults", failure);
+        }
+    }
+
+    /**
      * 贴片上的一个点：{@code s} 横向 0..1（方位角从 {@code AZ_LO} 到 {@code AZ_HI}），
      * {@code frac} 纵向 -1..+1（仰角从 {@code EL_LO} 到 {@code EL_HI}）。
      *
      * <p>形状不在这里算：这一整块是矩形，真正"哪里是洞"由遮罩贴图的 alpha 决定。</p>
      */
     private static float[] onDomeAt(float s, float frac, Vec3 eye) {
+        loadRange();
         float azDeg = AZ_LO + (AZ_HI - AZ_LO) * s;
         float blend = (frac + 1.0F) * 0.5F;
         if (blend < 0.0F) {
