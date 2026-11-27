@@ -60,13 +60,6 @@ public final class SkyRift {
     private static final int VOID_G = 20;
     private static final int VOID_B = 74;
 
-    /** 两条边的那道粉色：比星空亮，像被撕开时边缘在发烫。 */
-    private static final int EDGE_R = 255;
-    private static final int EDGE_G = 96;
-    private static final int EDGE_B = 166;
-    /** 边有多宽：占裂缝半边宽度的比例。 */
-    private static final float EDGE_WIDTH = 0.17F;
-
     private SkyRift() {
     }
 
@@ -122,11 +115,6 @@ public final class SkyRift {
             StarShaders.updateSky(time, StarRender.FALLBACK_SILVER);
             emitBand(buffers.getBuffer(starType), eye, time, false);
             buffers.endBatch(starType);
-
-            // ③ 两侧的粉色亮边：从缝的边缘往里收 EDGE_WIDTH，一条窄带
-            bandEdge(buffers.getBuffer(voidType), eye, +1);
-            bandEdge(buffers.getBuffer(voidType), eye, -1);
-            buffers.endBatch(voidType);
 
             if (!loggedOk) {
                 loggedOk = true;
@@ -233,54 +221,20 @@ public final class SkyRift {
     }
 
     /**
-     * 一侧的粉色亮边：沿着边缘、往缝里收 EDGE_WIDTH 那么宽的一条窄带。
-     *
-     * <p>它和深蓝底用同一份纯色程序，只是换了顶点色。</p>
-     */
-    private static void bandEdge(VertexConsumer vc, Vec3 eye, int side) {
-        for (int i = 0; i < SEGMENTS; i++) {
-            float s0 = i / (float) SEGMENTS;
-            float s1 = (i + 1) / (float) SEGMENTS;
-
-            float[] out0 = onDomeAt(s0, side, eye);
-            float[] in0 = onDomeAt(s0, side * (1.0F - EDGE_WIDTH), eye);
-            float[] out1 = onDomeAt(s1, side, eye);
-            float[] in1 = onDomeAt(s1, side * (1.0F - EDGE_WIDTH), eye);
-
-            solidVertex(vc, EDGE_R, EDGE_G, EDGE_B, out0[0], out0[1], out0[2]);
-            solidVertex(vc, EDGE_R, EDGE_G, EDGE_B, in0[0], in0[1], in0[2]);
-            solidVertex(vc, EDGE_R, EDGE_G, EDGE_B, in1[0], in1[1], in1[2]);
-
-            solidVertex(vc, EDGE_R, EDGE_G, EDGE_B, out0[0], out0[1], out0[2]);
-            solidVertex(vc, EDGE_R, EDGE_G, EDGE_B, in1[0], in1[1], in1[2]);
-            solidVertex(vc, EDGE_R, EDGE_G, EDGE_B, out1[0], out1[1], out1[2]);
-        }
-    }
-
-    /**
      * 参数 s、方向（+1 上沿 / -1 下沿）→ 世界里的一条方向乘半径（以眼睛为球心）。
      *
      * <p>这就是它「钉在天上」的原因：这些方向不随视角变化，旋进相机空间的事交给矩阵。</p>
      */
     private static float[] onDome(float s, int side, Vec3 eye) {
-        return onDomeAt(s, side, eye);
-    }
-
-    /**
-     * 同 {@link #onDome}，但 {@code frac} 是「占该侧半宽的比例」：±1 = 正好在边缘，0 = 回到中线。
-     * 粉色亮边就是靠它从边缘往里收一条窄带。
-     */
-    private static float[] onDomeAt(float s, float frac, Vec3 eye) {
         float az = (float) Math.toRadians((s - 0.5F) * SWEEP_DEG + AZIMUTH_DEG);
         float env = envelope(s);
 
-        boolean up = frac >= 0.0F;
-        float half = (up ? UP_DEG : DOWN_DEG) * env * (0.82F + 0.36F * noise(s, up ? 0.4F : 2.1F));
+        float half = (side > 0 ? UP_DEG : DOWN_DEG) * env * (0.82F + 0.36F * noise(s, side > 0 ? 0.4F : 2.1F));
         if (half < 0.0F) {
             half = 0.0F;
         }
         float elev = (float) Math.toRadians(ELEV_DEG + 5.0F * (float) Math.sin(s * Math.PI * 1.7F + 0.9F))
-                + (float) Math.toRadians(frac * half);
+                + (float) Math.toRadians(side * half);
 
         float cosE = (float) Math.cos(elev);
         float x = cosE * (float) Math.sin(az) * RADIUS;
