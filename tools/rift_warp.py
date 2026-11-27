@@ -28,7 +28,11 @@ def parse_args():
     ap.add_argument("b", help="输入：想要的形状（B），一般是一张游戏截图")
     ap.add_argument("-o", "--out", default=None, help="输出：遮罩 A（默认 输入名_mask.png）")
     ap.add_argument("--fov", type=float, default=110.0,
-                    help="Minecraft 的 FOV 设置值（垂直视场角，默认 110）")
+                    help="B 若是游戏截图，填当时的 FOV；配合 --from-screenshot 使用")
+    ap.add_argument("--ang-width", type=float, default=100.0,
+                    help="不想按整屏算时，直接指定这块形状横跨多少度（默认 100）")
+    ap.add_argument("--from-screenshot", action="store_true",
+                    help="把 B 当成整张游戏截图（占满视野）；不加则按 --ang-width 缩放")
     ap.add_argument("--center-az", type=float, default=180.0, help="基准视角方位角（默认 180 = 正南）")
     ap.add_argument("--center-elev", type=float, default=30.0, help="基准视角仰角（默认 30）")
     ap.add_argument("--width", type=int, default=1024, help="A 的宽度，默认 1024")
@@ -46,8 +50,15 @@ def main():
     bh, bw = b.shape
 
     aspect = bw / float(bh)
-    tan_v = math.tan(math.radians(args.fov * 0.5))
-    tan_h = tan_v * aspect
+    if args.from_screenshot:
+        # B 是一整张游戏截图：它自己就铺满整个视野
+        tan_v = math.tan(math.radians(args.fov * 0.5))
+        tan_h = tan_v * aspect
+    else:
+        # B 是一张画稿：按「横跨 --ang-width 度」摆到天上，形状不变形，
+        # 纵向按 B 自己的宽高比来，所以看起来和画稿一模一样（只是大小不同）。
+        tan_h = math.tan(math.radians(args.ang_width * 0.5))
+        tan_v = tan_h * bh / float(bw)
 
     # A 的覆盖范围 = 这张屏幕能看到的角度范围
     az_half = math.degrees(math.atan(tan_h))
@@ -56,7 +67,7 @@ def main():
     el_lo, el_hi = args.center_elev - el_half, args.center_elev + el_half
 
     print("B %dx%d  aspect=%.3f" % (bw, bh, aspect))
-    print("垂直 FOV %.1f° → 水平 %.1f°" % (args.fov, 2 * az_half))
+    print("横跨 %.1f°，纵向 %.1f°" % (2 * az_half, 2 * el_half))
     print("A 覆盖 方位 %.1f..%.1f 仰角 %.1f..%.1f" % (az_lo, az_hi, el_lo, el_hi))
 
     w, h = args.width, args.height
