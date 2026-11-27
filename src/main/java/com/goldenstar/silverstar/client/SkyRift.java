@@ -51,7 +51,7 @@ public final class SkyRift {
      * <p>这样摊开来看是一枚"上下不对称的叶子"：上沿是弧、下沿近乎直线，两端收成尖。
      * 游戏里下沿就不会往下跌。</p>
      */
-    private static final float UP_DEG = 8.0F;
+    private static final float UP_DEG = 11.0F;
     /** 下沿：正数往下塌，负数往上鼓。现在是 -1.2 —— 一条几乎平的、中间极轻上鼓的底边。 */
     private static final float SAG_DEG = -1.2F;
     /**
