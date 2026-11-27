@@ -59,7 +59,7 @@ public final class SkyRift {
      * 只会剩下"视野轴线附近那一圈"没被裁——屏幕上看起来就是一个以准心为中心的圆洞。
      * 所以每帧从投影矩阵里把 far 反解出来，把球放在它里面。</p>
      */
-    private static final float RADIUS_FALLBACK = 90.0F;
+    private static final float RADIUS_FALLBACK = 180.0F;
     private static float domeRadius = RADIUS_FALLBACK;
     /** 离远裁剪面留多少余量。 */
     private static final float FAR_MARGIN = 6.0F;
@@ -132,16 +132,8 @@ public final class SkyRift {
 
             if (!loggedOk) {
                 loggedOk = true;
-                float[] p = onDomeAt(0.5F, 1.0F, eye);
-                LOG.info("rift drawn: eye={},{},{} top-mid={},{},{} shader={}",
-                        eye.x, eye.y, eye.z, p[0], p[1], p[2],
-                        StarShaders.get(StarSlot.SKY) != null);
-            }
-            if (mc.level.getGameTime() % 100 == 0) {
-                LOG.info("rift tick: eye={},{},{} yaw={} pitch={}",
-                        eye.x, eye.y, eye.z,
-                        mc.player == null ? 0 : mc.player.getYRot(),
-                        mc.player == null ? 0 : mc.player.getXRot());
+                LOG.info("rift drawn: eye={} radius={} shader={}",
+                        eye.x, domeRadius, StarShaders.get(StarSlot.SKY) != null);
             }
         } catch (Throwable failure) {
             // 画不出来也不能连累整帧
@@ -269,7 +261,9 @@ public final class SkyRift {
         if (!(far > 8.0F) || far > 16384.0F) {
             return RADIUS_FALLBACK;
         }
-        return Math.max(16.0F, far - FAR_MARGIN);
+        // 只允许往内收，不许往外放：半径越大雾越浓，超过了整块贴片会被雾吃掉。
+        // 默认就是 RADIUS_FALLBACK（180），正常渲染距离下永远取到它。
+        return Math.max(16.0F, Math.min(RADIUS_FALLBACK, far - FAR_MARGIN));
     }
 
     /**
