@@ -130,6 +130,31 @@ public final class StarShaders {
         applySteady(StarSlot.SKY, time, palette);
     }
 
+    /** 裂缝的底色：纯银星星空底色里最深的那一端，直接写死，不跟着循环走。 */
+    private static final float SKY_BG_R = 26.0F / 255.0F;
+    private static final float SKY_BG_G = 38.0F / 255.0F;
+    private static final float SKY_BG_B = 64.0F / 255.0F;
+    /** 星点的疏密：数越大星越多越细，这里比刀光那边小一档。 */
+    private static final float SKY_SCALE = 1.9F;
+
+    /**
+     * 刷新天上那道裂缝：底色固定深蓝（不走青色—深蓝循环），星点比刀光那边稀。
+     */
+    public static void updateSkyFixed(float time) {
+        ShaderInstance shader = get(StarSlot.SKY);
+        if (shader == null) {
+            return;
+        }
+        apply(shader, time, 1.0F, SKY_SCALE, null, null);
+        set(shader, "bgBase", SKY_BG_R, SKY_BG_G, SKY_BG_B);
+        set(shader, "bgAmp", 0.0F, 0.0F, 0.0F);
+        set(shader, "bgPhase", 0.0F, 0.0F, 0.0F);
+        set(shader, "starBase", 0.40F, 0.60F, 0.70F);
+        set(shader, "starJitter", 0.30F, 0.40F, 0.30F);
+        set(shader, "brightness", 1.0F);
+        set(shader, "tint", 1.0F, 1.0F, 1.0F);
+    }
+
     /**
      * 给风纹那一摊单独刷参数。
      *

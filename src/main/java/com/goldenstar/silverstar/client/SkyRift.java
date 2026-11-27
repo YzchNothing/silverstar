@@ -134,7 +134,7 @@ public final class SkyRift {
 
             // 一块贴片搞定：形状靠遮罩图的 alpha，颜色和星点靠星空程序。
             RenderType starType = StarRenderTypes.type(StarSlot.SKY, RIFT_MASK);
-            StarShaders.updateSky(time, StarRender.FALLBACK_SILVER);
+            StarShaders.updateSkyFixed(time);
             emitPatch(buffers.getBuffer(starType), eye);
             buffers.endBatch(starType);
 
