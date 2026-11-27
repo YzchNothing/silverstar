@@ -35,16 +35,26 @@ public final class SkyRift {
     private static final ResourceLocation RIFT =
             new ResourceLocation(Silverstar.MODID, "textures/misc/sky_rift.png");
 
+    /** 由 tools/make_rift_mask.py 烘出来的形状遮罩（按方位角 × 仰角排好的）。 */
+    private static final ResourceLocation RIFT_MASK =
+            new ResourceLocation(Silverstar.MODID, "textures/misc/sky_rift_mask.png");
+
+    /** 这块「天空贴片」覆盖的方位角、仰角范围：正好包住整条裂缝。 */
+    private static final float AZ_LO = 118.0F;
+    private static final float AZ_HI = 242.0F;
+    private static final float EL_LO = 12.0F;
+    private static final float EL_HI = 48.0F;
+    /** 贴片切多少段：够贴住形变就行，太多只是白烧顶点。 */
+    private static final int GRID_U = 192;
+    private static final int GRID_V = 48;
+
     /** 1×1 全白，只给深蓝底当贴图，真正的颜色来自顶点色。 */
     private static final ResourceLocation VOID =
             new ResourceLocation(Silverstar.MODID, "textures/misc/sky_void.png");
 
     /** 天空球的半径：跟太阳月亮一个数量级，玩家怎么走它都保持同样大小。 */
     private static final float RADIUS = 180.0F;
-    /** 形状数据所在的位置：由 tools/extract_rift_shape.py 从参考图反算生成。 */
-    private static final ResourceLocation PROFILE =
-            new ResourceLocation(Silverstar.MODID, "rift_profile.json");
-    /** 分段数。数据有 1024 列，这里取一半，两列一段。 */
+    /** 老的那套「逐列上沿/下沿」带子用的分段数（现在没在画，留着给边上流光复用）。 */
     private static final int SEGMENTS = 512;
     /** 星河往一个方向流动的速度（UV/秒）。 */
     private static final float FLOW = 0.030F;
@@ -96,7 +106,6 @@ public final class SkyRift {
         float time = mc.level.getGameTime() * 0.05F;
         // 边上流光用真实时间（暂停时也不跳回原样）；形状本身是固定的，不读它。
         flowTime = (float) (System.nanoTime() / 1.0E9);
-        loadProfile(mc);
 
         PoseStack mv = RenderSystem.getModelViewStack();
         mv.pushPose();
@@ -120,22 +129,11 @@ public final class SkyRift {
         try {
             MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
-            // ① 深蓝底：我们自己那份纯色程序（POSITION_COLOR + TRIANGLES），把天空彻底挡掉
-            RenderType voidType = StarRenderTypes.skyVoid();
-            bandSolid(buffers.getBuffer(voidType), eye, VOID_R, VOID_G, VOID_B, 0);
-            buffers.endBatch(voidType);
-
-            // ② 星河：青白色的星点，铺满这个洞
-            RenderType starType = StarRenderTypes.type(StarSlot.SKY, RIFT);
+            // 一块贴片搞定：形状靠遮罩图的 alpha，颜色和星点靠星空程序。
+            RenderType starType = StarRenderTypes.type(StarSlot.SKY, RIFT_MASK);
             StarShaders.updateSky(time, StarRender.FALLBACK_SILVER);
-            emitBand(buffers.getBuffer(starType), eye, time, false);
+            emitPatch(buffers.getBuffer(starType), eye);
             buffers.endBatch(starType);
-
-            // ③ 两条边上流动的光
-            double seconds = System.nanoTime() / 1.0E9;
-            bandEdge(buffers.getBuffer(voidType), eye, +1, (float) seconds);
-            bandEdge(buffers.getBuffer(voidType), eye, -1, (float) seconds);
-            buffers.endBatch(voidType);
 
             if (!loggedOk) {
                 loggedOk = true;
@@ -162,6 +160,40 @@ public final class SkyRift {
             RenderSystem.enableCull();
             mv.popPose();
             RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    /**
+     * 把这块「天空贴片」画出来。
+     *
+     * <p>UV 就是遮罩贴图的坐标：横向 = 沿线方向，纵向 = 仰角（0 在上沿）。
+     * 形状全由那张图的 alpha 决定，我们只负责把它贴到球面上——
+     * 于是图里那些斜出去的须、缺掉的角都能原样出现在天上。</p>
+     */
+    private static void emitPatch(VertexConsumer vc, Vec3 eye) {
+        for (int i = 0; i < GRID_U; i++) {
+            float s0 = i / (float) GRID_U;
+            float s1 = (i + 1) / (float) GRID_U;
+            for (int j = 0; j < GRID_V; j++) {
+                float f0 = -1.0F + 2.0F * j / GRID_V;
+                float f1 = -1.0F + 2.0F * (j + 1) / GRID_V;
+
+                float v0 = 1.0F - (f0 + 1.0F) * 0.5F;   // 贴图第 0 行在最上面
+                float v1 = 1.0F - (f1 + 1.0F) * 0.5F;
+
+                float[] a = onDomeAt(s0, f0, eye);
+                float[] b = onDomeAt(s1, f0, eye);
+                float[] c = onDomeAt(s1, f1, eye);
+                float[] d = onDomeAt(s0, f1, eye);
+
+                vertex(vc, eye, false, a[0], a[1], a[2], s0, v0);
+                vertex(vc, eye, false, b[0], b[1], b[2], s1, v0);
+                vertex(vc, eye, false, c[0], c[1], c[2], s1, v1);
+
+                vertex(vc, eye, false, a[0], a[1], a[2], s0, v0);
+                vertex(vc, eye, false, c[0], c[1], c[2], s1, v1);
+                vertex(vc, eye, false, d[0], d[1], d[2], s0, v1);
+            }
         }
     }
 
@@ -233,62 +265,6 @@ public final class SkyRift {
     private static float flowTime;
 
     /**
-     * 形状数据：由 {@code tools/extract_rift_shape.py} 从参考图反算出来的三列数。
-     *
-     * <p>数组下标 = 图上第几列（0..1023）；{@code azimuth} 是这一列在天空的方位角，
-     * {@code top} / {@code bottom} 是它的上沿、下沿仰角。参考图被当成「水平视场 110°、
-     * 中心对着正南仰角 30°」的一张照片，逐像素反算出来的。</p>
-     */
-    private static float[] profileAzimuth;
-    private static float[] profileTop;
-    private static float[] profileBottom;
-    private static boolean profileTried;
-
-    /** 读一次就够；读不到就退回一条很薄的带子，至少不崩。 */
-    private static void loadProfile(Minecraft mc) {
-        if (profileTried) {
-            return;
-        }
-        profileTried = true;
-        try (java.io.InputStream in = mc.getResourceManager().getResource(PROFILE).orElseThrow().open()) {
-            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseReader(
-                    new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-            profileAzimuth = readFloats(root, "azimuth");
-            profileTop = readFloats(root, "top");
-            profileBottom = readFloats(root, "bottom");
-            LOG.info("rift profile loaded: {} columns", profileAzimuth.length);
-        } catch (Throwable failure) {
-            LOG.error("rift profile missing, falling back to a thin band", failure);
-            profileAzimuth = new float[]{125.0F, 235.0F};
-            profileTop = new float[]{32.0F, 32.0F};
-            profileBottom = new float[]{26.0F, 26.0F};
-        }
-    }
-
-    private static float[] readFloats(com.google.gson.JsonObject root, String key) {
-        com.google.gson.JsonArray arr = root.getAsJsonArray(key);
-        float[] out = new float[arr.size()];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = arr.get(i).getAsFloat();
-        }
-        return out;
-    }
-
-    /** 在数据表里按 s（0..1）线性插值取一个值。 */
-    private static float sample(float[] data, float s) {
-        float t = s * (data.length - 1);
-        int i = (int) Math.floor(t);
-        if (i < 0) {
-            return data[0];
-        }
-        if (i >= data.length - 1) {
-            return data[data.length - 1];
-        }
-        float f = t - i;
-        return data[i] + (data[i + 1] - data[i]) * f;
-    }
-
-    /**
      * 参数 s、方向（+1 上沿 / -1 下沿）→ 世界里的一条方向乘半径（以眼睛为球心）。
      *
      * <p>这就是它「钉在天上」的原因：这些方向不随视角变化，旋进相机空间的事交给矩阵。</p>
@@ -298,22 +274,21 @@ public final class SkyRift {
     }
 
     /**
-     * 同 {@link #onDome}，但 {@code frac} 是「占该侧半宽的比例」：±1 = 正好在边缘，0 = 回到中线。
-     * 那条会流动的亮边就是靠它从边缘往里收一条窄带。
+     * 贴片上的一个点：{@code s} 横向 0..1（方位角从 {@code AZ_LO} 到 {@code AZ_HI}），
+     * {@code frac} 纵向 -1..+1（仰角从 {@code EL_LO} 到 {@code EL_HI}）。
+     *
+     * <p>形状不在这里算：这一整块是矩形，真正"哪里是洞"由遮罩贴图的 alpha 决定。</p>
      */
     private static float[] onDomeAt(float s, float frac, Vec3 eye) {
-        // 形状直接来自参考图的数据：方位角、上沿仰角、下沿仰角。
-        float azDeg = sample(profileAzimuth, s);
-        float topElev = sample(profileTop, s);
-        float botElev = sample(profileBottom, s);
-
-        float blend = (frac + 1.0F) * 0.5F;   // 0 = 下沿，1 = 上沿
+        float azDeg = AZ_LO + (AZ_HI - AZ_LO) * s;
+        float blend = (frac + 1.0F) * 0.5F;
         if (blend < 0.0F) {
             blend = 0.0F;
         } else if (blend > 1.0F) {
             blend = 1.0F;
         }
-        float elev = (float) Math.toRadians(botElev + (topElev - botElev) * blend);
+        float elevDeg = EL_LO + (EL_HI - EL_LO) * blend;
+        float elev = (float) Math.toRadians(elevDeg);
         float az = (float) Math.toRadians(azDeg);
 
         float cosE = (float) Math.cos(elev);
