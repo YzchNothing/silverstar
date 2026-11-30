@@ -33,7 +33,20 @@ public class Silverstar {
         SSSlashArts.SLASH_ARTS.register(bus);
         SSComboStates.COMBO_STATES.register(bus);
         SSSpecialEffects.SPECIAL_EFFECT.register(bus);
+        // 实体注册：星弹（/star ball）——弹体 + 拖尾的渲染在客户端另注册。
+        com.goldenstar.silverstar.registry.SSEntities.ENTITIES.register(bus);
+
+        // 音效注册：星弹出手 / 命中炸开（ogg 直接搬自秘法涡流，改名）。
+        com.goldenstar.silverstar.registry.SSSounds.SOUNDS.register(bus);
+
+        // 自己的物品表：目前只有「神秘▮▮恐怖」这枚材料（刀本身不是物品，全走 slashblade:slashblade）。
         com.goldenstar.silverstar.registry.SSItems.ITEMS.register(bus);
+
+        // 配方材料类型：silverstar:blade（「杀敌数 ≥ N 的拔刀剑」，可选限定刀名）。
+        // 必须在加载期登记进 Forge 的材料表——数据包解析配方时这条 type 得已经在那儿，
+        // 晚了整个配方文件都会解析失败。
+        bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+                event.enqueueWork(com.goldenstar.silverstar.recipe.BladeIngredient::register));
 
         // 网络通道：目前只有一条 S2C 消息（让天上裂开）。服务端要为客户端画的东西，
         // 只能由服务端通知；不注册的话客户端收不到包，别人就看不到自己放的 SA。

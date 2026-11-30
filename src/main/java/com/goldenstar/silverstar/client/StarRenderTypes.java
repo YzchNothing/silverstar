@@ -58,13 +58,65 @@ public final class StarRenderTypes {
      * 星点则由 cosmic 按空间方向算，于是形状无论怎么动，星域都是“印在同一片天上”的。</p>
      */
     public static RenderType type(StarSlot slot, ResourceLocation sheet) {
-        String program = slot.program();
+        return type(slot, sheet, null);
+    }
+
+    /**
+     * 带内容名的重载：这个槽位要不要换一份片元程序。
+     *
+     * <p>{@code content} 是刀自己 json 里 {@code star_render.slots.<槽位>.content} 写的名字
+     * （取值同刀光，见 {@link StarShaders#ARC_CONTENT}）；null 或不认识就还是这个槽位自己的默认程序，
+     * 行为和没加这个参数时一模一样。</p>
+     *
+     * <p>混合方式、图元类型、缓冲区大小全部仍按槽位走（{@link StarSlot.Kind}）：换的只是“画什么花纹”，
+     * 不是“怎么和画面混合”。内容名进缓存键，所以同一份内容被两个槽位用时是两个 RenderType，互不覆盖。</p>
+     */
+    public static RenderType type(StarSlot slot, ResourceLocation sheet, String content) {
         if (slot == StarSlot.ARC) {
-            return CACHE.computeIfAbsent(program + "@" + sheet,
-                    key -> createGlyphArc(program, sheet));
+            return arc(sheet, content);
         }
-        return CACHE.computeIfAbsent(program + "@" + sheet, key -> create(program, slot.kind(),
-                sheet, () -> StarShaders.get(slot)));
+        if (content == null || content.isEmpty()) {
+            String program = slot.program();
+            return CACHE.computeIfAbsent(program + "@" + sheet, key -> create(program, slot.kind(),
+                    sheet, () -> StarShaders.get(slot)));
+        }
+        String name = StarShaders.effectiveContent(content);
+        String tag = "content_" + name + "_" + slot.name().toLowerCase(java.util.Locale.ROOT);
+        // 和刀光同一条规矩：抄来的实心内容要盖住，加法在这类槽位上会亮成一团荧光。
+        Boolean solid = StarShaders.opaqueContent(name) ? Boolean.TRUE : null;
+        return CACHE.computeIfAbsent(tag + "@" + sheet, key -> create(tag, slot.kind(),
+                sheet, () -> StarShaders.arcProgram(content), solid));
+    }
+
+    /**
+     * 刀身渐隐专用：程序写死成 {@code silverstar:arc_fantasy_blade}，<b>不走</b>
+     * {@link StarShaders#effectiveContent(String)}。
+     *
+     * <p>为什么要绕开：那个方法会让 {@code /stararc} 的全局覆盖压过刀自己 json 写的内容名。
+     * 刀身渐隐依赖自己那两份 uniform（{@code bladeOrigin}/{@code bladeAxis}）和
+     * {@code vBladePos}，一旦被顶成别的程序，渐隐代码整段不存在——表现就是
+     * 「fadeTo 写 1 和写 35 一样，柄照样满云」。用一个只认自己程序的 RenderType 把这个坑堵死。</p>
+     */
+    public static RenderType bladeFade(ResourceLocation sheet) {
+        String tag = "blade_fade@" + sheet;
+        // 云是实心内容，要盖住底下的原版贴图，所以按 solid 走 TRANSLUCENT。
+        return CACHE.computeIfAbsent(tag, key -> create(tag, StarSlot.BLADE.kind(), sheet,
+                StarShaders::bladeFadeProgram, Boolean.TRUE));
+    }
+
+    /**
+     * 刀光的渲染类型：内容可以按刀换（每份内容一个 RenderType，各自缓存、互不覆盖）。
+     *
+     * <p>{@code content} 是刀自己 json 里 {@code star_render.arc} 写的名字，
+     * null 或不认识就用默认那份。程序在 supplier 里现取，所以 {@code /stararc} 一改，
+     * 下一帧就换了。</p>
+     */
+    public static RenderType arc(ResourceLocation sheet, String content) {
+        // 混合方式（加法 / 盖住）必须跟"真正生效的那份内容"一致，
+        // 否则 /stararc 一切换，程序换了而混合方式留在上一份，就会出现该透明的变实心、该实心的变荧光。
+        String name = StarShaders.effectiveContent(content);
+        return CACHE.computeIfAbsent("arc#" + name + "@" + sheet,
+                key -> createGlyphArc(name, sheet));
     }
 
     /**
@@ -84,12 +136,13 @@ public final class StarRenderTypes {
                 false,
                 RenderType.CompositeState.builder()
                         .setShaderState(new RenderStateShard.ShaderStateShard(
-                                () -> StarShaders.get(StarSlot.ARC)))
+                                () -> StarShaders.arcProgram(name)))
                         .setTextureState(RenderStateShard.MultiTextureStateShard.builder()
                                 .add(sheet, false, false)
                                 .add(GLYPHS, false, false)
                                 .build())
-                        .setTransparencyState(ADDITIVE)
+                        // 抄来的方块内容要盖住（它们本来是实心材质）；函数星空是光，加法叠加。
+                        .setTransparencyState(StarShaders.opaqueContent(name) ? TRANSLUCENT : ADDITIVE)
                         .setDepthTestState(LEQUAL_DEPTH)
                         .setLightmapState(LIGHTMAP)
                         .setCullState(NO_CULL)
@@ -152,8 +205,15 @@ public final class StarRenderTypes {
      */
     private static RenderType create(String name, StarSlot.Kind kind, ResourceLocation sheet,
                                      java.util.function.Supplier<ShaderInstance> shader) {
+        return create(name, kind, sheet, shader, null);
+    }
+
+    /** {@code solidOverride} 非 null 时强制按它决定混合（换内容的槽位要用，见 {@link #type(StarSlot, ResourceLocation, String)}）。 */
+    private static RenderType create(String name, StarSlot.Kind kind, ResourceLocation sheet,
+                                     java.util.function.Supplier<ShaderInstance> shader,
+                                     Boolean solidOverride) {
         boolean arm = kind == StarSlot.Kind.ARM;
-        boolean solid = kind == StarSlot.Kind.SOLID;
+        boolean solid = solidOverride != null ? solidOverride : kind == StarSlot.Kind.SOLID;
         return RenderType.create(
                 "silverstar_stars_" + name,
                 DefaultVertexFormat.BLOCK,

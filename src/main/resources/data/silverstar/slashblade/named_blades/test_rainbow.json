@@ -1,0 +1,71 @@
+{
+    "enchantments":  [
+                         {
+                             "id":  "minecraft:sharpness",
+                             "lvl":  1
+                         }
+                     ],
+    "name":  "silverstar:test_rainbow",
+    "properties":  {
+                       "attack_base":  4.0,
+                       "max_damage":  60,
+                       "slash_art":  "slashblade:judgement_cut",
+                       "sword_type":  [
+                                          "bewitched"
+                                      ]
+                   },
+    "render":  {
+                   "model":  "slashblade:model/blade.obj",
+                   "texture":  "slashblade:model/blade.png",
+                   "carry_type":  "katana",
+                   "star_render":  {
+                                       "family":  "silver",
+                                       "bg_base":  [
+                                                       0.1,
+                                                       0.225,
+                                                       0.3
+                                                   ],
+                                       "bg_amp":  [
+                                                      0.0,
+                                                      0.075,
+                                                      0.05
+                                                  ],
+                                       "bg_phase":  [
+                                                        0.0,
+                                                        0.0,
+                                                        1.5707964
+                                                    ],
+                                       "star_base":  [
+                                                         0.4,
+                                                         0.6,
+                                                         0.7
+                                                     ],
+                                       "star_jitter":  [
+                                                           0.3,
+                                                           0.4,
+                                                           0.3
+                                                       ],
+                                       "arc":  "arc_rainbow",
+                                       "slots":  {
+                                                     "wave":  {
+                                                                  "content":  "arc_rainbow"
+                                                              },
+                                                     "phantom":  {
+                                                                     "content":  "arc_rainbow"
+                                                                 },
+                                                     "wind":  {
+                                                                  "content":  "arc_rainbow"
+                                                              },
+                                                     "lockon":  {
+                                                                    "content":  "arc_rainbow"
+                                                                },
+                                                     "blade":  {
+                                                                   "content":  "arc_rainbow"
+                                                               },
+                                                     "sky":  {
+                                                                 "content":  "arc_rainbow"
+                                                             }
+                                                 }
+                                   }
+               }
+}

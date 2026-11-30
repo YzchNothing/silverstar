@@ -4,6 +4,8 @@ import com.goldenstar.silverstar.Silverstar;
 import com.goldenstar.silverstar.se.Afterglow;
 import com.goldenstar.silverstar.se.GoldShards;
 import com.goldenstar.silverstar.se.OneLeft;
+import com.goldenstar.silverstar.se.PhantomStormFinale;
+import com.goldenstar.silverstar.se.SetsunaVerdict;
 import com.goldenstar.silverstar.se.StarEclipse;
 import mods.flammpfeil.slashblade.registry.specialeffects.SpecialEffect;
 import net.minecraftforge.registries.DeferredRegister;
@@ -35,6 +37,14 @@ public final class SSSpecialEffects {
     /** 碎金：残光（按目标已掉血量追加）+ 三段追伤（后续 1/3/5 tick 各追一段）。 */
     public static final RegistryObject<SpecialEffect> GOLD_SHARDS =
             SPECIAL_EFFECT.register("gold_shards", GoldShards::new);
+
+    /** 幻刃风暴·终焉：每斩出一刀，额外多一道幻影刃（照抄 SJAP 幻刃风暴，只换了门槛与伤害口径）。 */
+    public static final RegistryObject<SpecialEffect> PHANTOM_STORM_FINALE =
+            SPECIAL_EFFECT.register("phantom_storm_finale", PhantomStormFinale::new);
+
+    /** 刹那裁定：每一刀附加 75% 的星辰伤害，挨到的人减帧（每 3 刻只动 1 刻）。 */
+    public static final RegistryObject<SpecialEffect> SETSUNA_VERDICT =
+            SPECIAL_EFFECT.register("setsuna_verdict", SetsunaVerdict::new);
 
     private SSSpecialEffects() {
     }

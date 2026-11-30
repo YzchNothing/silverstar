@@ -1,0 +1,45 @@
+{
+  "enchantments": [
+    { "id": "minecraft:power", "lvl": 50 },
+    { "id": "minecraft:sharpness", "lvl": 16 },
+    { "id": "minecraft:unbreaking", "lvl": 10 },
+    { "id": "minecraft:soul_speed", "lvl": 10 }
+  ],
+  "name": "silverstar:anubis_starfantasy",
+  "properties": {
+    "attack_base": 97.0,
+    "max_damage": 156,
+    "slash_art": "silverstar:yi_nian_zhong_yan",
+    "sword_type": [
+      "bewitched"
+    ],
+    "special_effects": [
+      "silverstar:phantom_storm_finale",
+      "silverstar:setsuna_verdict"
+    ]
+  },
+  "render": {
+    "model": "slashblade:model/named/dios/dios.obj",
+    "texture": "silverstar:model/anubis_starfantasy.png",
+    "carry_type": "ninja",
+    "summon_sword_color": 16777215,
+    "star_render": {
+      "family": "fantasy",
+      "blade_mode": "group",
+      "bg_base": [0.11, 0.15, 0.30],
+      "bg_amp": [0.0, 0.05, 0.09],
+      "bg_phase": [0.0, 0.0, 1.5707964],
+      "star_base": [0.72, 0.78, 0.95],
+      "star_jitter": [0.22, 0.26, 0.30],
+      "arc": "arc_fantasy",
+      "slots": {
+        "blade": { "content": "arc_fantasy_blade" },
+        "wave": { "content": "arc_fantasy" },
+        "phantom": { "content": "arc_fantasy" },
+        "wind": { "content": "arc_fantasy" },
+        "lockon": { "content": "arc_fantasy" },
+        "sky": { "content": "arc_fantasy" }
+      }
+    }
+  }
+}

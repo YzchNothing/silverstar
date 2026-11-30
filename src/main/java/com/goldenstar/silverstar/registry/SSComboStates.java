@@ -3,9 +3,13 @@ package com.goldenstar.silverstar.registry;
 import com.goldenstar.silverstar.Silverstar;
 import com.goldenstar.silverstar.art.Ember;
 import com.goldenstar.silverstar.art.ParadiseFalls;
+import com.goldenstar.silverstar.art.StarShot;
+import com.goldenstar.silverstar.art.ZhongMu;
+import mods.flammpfeil.slashblade.SlashBlade;
 import mods.flammpfeil.slashblade.init.DefaultResources;
 import mods.flammpfeil.slashblade.registry.ComboStateRegistry;
 import mods.flammpfeil.slashblade.registry.combo.ComboState;
+import mods.flammpfeil.slashblade.ability.StunManager;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
@@ -77,6 +81,49 @@ public final class SSComboStates {
                     .next(entity -> new net.minecraft.resources.ResourceLocation(
                             com.goldenstar.silverstar.Silverstar.MODID, "ember"))
                     .nextOfTimeout(entity -> ComboStateRegistry.NONE.getId())
+                    .build());
+
+    /**
+     * 新剑技「星击」：帧段与收尾**照抄**原版强化连段 {@code combo_a4_ex}，只换掉第 14 刻那一刀。
+     *
+     * <p>帧段 800~839、第 22 帧接 {@code combo_a5ex}、超时接 {@code combo_a4_ex_end}、命中僵直也给，
+     * 都与原版一致。上一版我自作主张改了收尾方式，会把动作从中间截断——那才是不好看的原因。</p>
+     *
+     * <p><b>唯一有意偏离原版的是 {@code priority}：原版 100，这里用 10</b>（和「余烬」「天堂陨落」一致）。
+     * 原因在 {@code ISlashBladeState.doChargeAction} 的最后一关：
+     * {@code current.getPriority() > 新状态.getPriority()} 才允许切换。
+     * 用 100 的话，上挑 {@code combo_a5ex}、收尾 {@code combo_a4_ex_end} 这些 priority 也是 100 的状态里
+     * 松手等于白按（得等整段约 2 秒演完）；用 10 就能像别的剑技一样随时接上。</p>
+     */
+    public static final RegistryObject<ComboState> STAR_SHOT = COMBO_STATES.register("star_shot",
+            () -> ComboState.Builder.newInstance()
+                    .startAndEnd(800, 839)
+                    .motionLoc(DefaultResources.ExMotionLocation)
+                    .priority(10)
+                    .next(ComboState.TimeoutNext.buildFromFrame(22, entity -> SlashBlade.prefix("combo_a5ex")))
+                    .nextOfTimeout(entity -> SlashBlade.prefix("combo_a4_ex_end"))
+                    // 第 7 刻原样下劈（刀光+伤害），第 14 刻不出刀光、改放星弹。
+                    .addTickAction(StarShot::tick)
+                    .addHitEffect(StunManager::setStun)
+                    .build());
+
+    /**
+     * 「终幕·星河欲转千帆舞」：帧段**照抄**原版强化连段 {@code combo_a5ex}（900~1013，三刀 15/17/19，
+     * 第 13~17 刻摆 posture），收尾也照抄它的 {@code combo_a5ex_end}（1013~1061，收刀动作）。
+     *
+     * <p>{@code next} 指回自己 = 整段动作期间左键与蓄力都打不断，满足「从释放到光幕出现，任何动作都不能打断」。
+     * 幕在第 25 刻开，动作到第 75 刻左右自然走完，随后切收刀。</p>
+     */
+    public static final RegistryObject<ComboState> ZHONG_MU = COMBO_STATES.register("zhong_mu",
+            () -> ComboState.Builder.newInstance()
+                    .startAndEnd(900, 1013)
+                    .motionLoc(DefaultResources.ExMotionLocation)
+                    .priority(10)
+                    .next(entity -> new net.minecraft.resources.ResourceLocation(
+                            com.goldenstar.silverstar.Silverstar.MODID, "zhong_mu"))
+                    .nextOfTimeout(entity -> SlashBlade.prefix("combo_a5ex_end"))
+                    .addTickAction(ZhongMu::tick)
+                    .addHitEffect(StunManager::setStun)
                     .build());
 
     private SSComboStates() {

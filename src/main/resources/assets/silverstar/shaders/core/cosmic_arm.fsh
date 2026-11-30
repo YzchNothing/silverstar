@@ -359,7 +359,11 @@ void main(void)
     vec3 shade = vertexColor.rgb * lightmix + vec3(1.0 - lightmix, 1.0 - lightmix, 1.0 - lightmix);
     cosmic *= shade;
 
-    vec4 outCol = vec4(cosmic * tint, cosmicMaskAlpha(mask.a, star) * opacity);
+    // 顶点色 alpha 是“整块实心”标记（手腕那一端面用，见 StarArmLayer#quad）：
+    // 0 = 照常按遮罩渐变，1 = 这一面透明度直接给满。
+    float solidFlag = clamp(vertexColor.a, 0.0, 1.0);
+    float layerAlpha = mix(cosmicMaskAlpha(mask.a, star) * opacity, opacity, solidFlag);
+    vec4 outCol = vec4(cosmic * tint, layerAlpha);
 
     outCol = clamp(outCol, 0.0, 1.0);
 

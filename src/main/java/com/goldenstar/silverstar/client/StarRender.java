@@ -76,13 +76,24 @@ public final class StarRender {
     private final float[] starJitter;
     private final Map<StarSlot, float[]> slotTints;
     private final Map<StarSlot, Float> slotBrightness;
+    /** 每个槽位想用哪一份片元程序（{@link StarShaders#ARC_CONTENT} 里的名字）；没写的槽位走它自己的默认程序。 */
+    private final Map<StarSlot, String> slotContent;
     private final boolean laneWind;
+    /** 刀光用哪一份片元程序（{@link StarShaders#ARC_CONTENT} 里的名字），默认 {@code cosmic_arc}。 */
+    private final String arc;
+    /**
+     * 刀身（刃）怎么上星空：{@code mask} = 按 UV 切两张贴图（散华系模型）、
+     * {@code group} = 整组上星空、不切图（枯石系模型：刃与鞘共用贴图像素，切了会误伤鞘）、
+     * {@code none} = 刀身不替换。
+     */
+    private final String bladeMode;
 
     private StarRender(ResourceLocation blade, String family, float[] tint, float brightness,
                        float[] bgBase, float[] bgAmp, float[] bgPhase,
                        float[] starBase, float[] starJitter,
                        Map<StarSlot, float[]> slotTints, Map<StarSlot, Float> slotBrightness,
-                       boolean laneWind) {
+                       Map<StarSlot, String> slotContent,
+                       boolean laneWind, String arc, String bladeMode) {
         this.blade = blade;
         this.family = family;
         this.tint = tint;
@@ -94,7 +105,43 @@ public final class StarRender {
         this.starJitter = starJitter;
         this.slotTints = slotTints == null ? new EnumMap<>(StarSlot.class) : slotTints;
         this.slotBrightness = slotBrightness == null ? new EnumMap<>(StarSlot.class) : slotBrightness;
+        this.slotContent = slotContent == null ? new EnumMap<>(StarSlot.class) : slotContent;
         this.laneWind = laneWind;
+        this.arc = arc == null ? "cosmic_arc" : arc;
+        this.bladeMode = bladeMode == null || bladeMode.isEmpty() ? "mask" : bladeMode.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** 刀身怎么上星空：{@code mask} / {@code group} / {@code none}，见字段注释。 */
+    public String family() {
+        return family;
+    }
+
+    public String bladeMode() {
+        return bladeMode;
+    }
+
+    /** 刀身要不要整组上星空（枯石系模型，不切图）。 */
+    public boolean bladeGroupMode() {
+        return "group".equals(bladeMode);
+    }
+
+    /** 刀身完全不上星空。 */
+    public boolean bladePlain() {
+        return "none".equals(bladeMode);
+    }
+
+    /** 刀光用哪一份片元程序：{@code cosmic_arc} / {@code arc_water} / {@code arc_star_sky} / …。 */
+    public String arc() {
+        return arc;
+    }
+
+    /**
+     * 其它槽位（幻影剑 / 风线 / 斩击波 / 锁定环）用哪一份片元程序；null = 用该槽位自己的默认程序。
+     *
+     * <p>刀光单独走 {@link #arc()}，因为它的默认值历来是 {@code cosmic_arc}，与槽位程序不同名。</p>
+     */
+    public String content(StarSlot slot) {
+        return slotContent.get(slot);
     }
 
     // ---------------------------------------------------------------- 读取
@@ -162,13 +209,13 @@ public final class StarRender {
             new ResourceLocation(Silverstar.MODID, "silver_star"), "silver",
             new float[]{1.0F, 1.0F, 1.0F}, 1.0F,
             SILVER_BG_BASE, SILVER_BG_AMP, SILVER_BG_PHASE, SILVER_STAR_BASE, SILVER_STAR_JITTER,
-            null, null, true);
+            null, null, null, true, "cosmic_arc", "mask");
 
     public static final StarRender FALLBACK_GOLD = new StarRender(
             new ResourceLocation(Silverstar.MODID, "golden_star"), "gold",
             new float[]{1.0F, 1.0F, 1.0F}, 1.0F,
             GOLD_BG_BASE, GOLD_BG_AMP, GOLD_BG_PHASE, GOLD_STAR_BASE, GOLD_STAR_JITTER,
-            goldSlotTints(), goldSlotBrightness(), false);
+            goldSlotTints(), goldSlotBrightness(), null, false, "cosmic_arc", "mask");
 
     private static Map<StarSlot, float[]> goldSlotTints() {
         Map<StarSlot, float[]> map = new EnumMap<>(StarSlot.class);
@@ -262,6 +309,7 @@ public final class StarRender {
 
                     Map<StarSlot, float[]> slotTints = new EnumMap<>(StarSlot.class);
                     Map<StarSlot, Float> slotBrightness = new EnumMap<>(StarSlot.class);
+                    Map<StarSlot, String> slotContent = new EnumMap<>(StarSlot.class);
                     if (star.has("slots")) {
                         JsonObject slots = star.getAsJsonObject("slots");
                         for (StarSlot slot : StarSlot.values()) {
@@ -276,10 +324,19 @@ public final class StarRender {
                             if (override.has("brightness")) {
                                 slotBrightness.put(slot, override.get("brightness").getAsFloat());
                             }
+                            // 想让某个槽位换一份片元（比如斩击波用水纹）就写 content；
+                            // 不写就是该槽位自己的默认程序，行为和以前完全一样。
+                            if (override.has("content")) {
+                                slotContent.put(slot, override.get("content").getAsString());
+                            }
                         }
                     }
 
                     boolean laneWind = !star.has("lane_wind") || star.get("lane_wind").getAsBoolean();
+    String bladeMode = star.has("blade_mode") ? star.get("blade_mode").getAsString() : "mask";
+
+                    // 刀光用哪一份片元程序：不写就用原来那份（cosmic_arc，彩虹史莱姆）。
+                    String arc = star.has("arc") ? star.get("arc").getAsString() : "cosmic_arc";
 
                     // 文件名就是刀名：named_blades/<name>.json
                     String name = file.getPath();
@@ -287,7 +344,7 @@ public final class StarRender {
                     ResourceLocation bladeId = new ResourceLocation(file.getNamespace(), name);
                     found.put(bladeId, new StarRender(bladeId, family, tint, brightness,
                             bgBase, bgAmp, bgPhase, starBase, starJitter,
-                            slotTints, slotBrightness, laneWind));
+                            slotTints, slotBrightness, slotContent, laneWind, arc, bladeMode));
                 } catch (Exception ignored) {
                     // 单个文件坏了不该拖垮整个资源重载，跳过它，用兜底值。
                 }

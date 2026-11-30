@@ -73,12 +73,30 @@ public final class SkyRift {
     /** 描边整体的浓淡（0~255）。 */
     private static final int EDGE_ALPHA = 170;
 
+    /** 金色星那道裂缝配的暖金描边。 */
+    private static final int[] EDGE_GOLD = { 245, 215, 140 };
+
+    /** 手持那把刀决定光幕填什么；不是我们的刀时返回 null。 */
+    /**
+     * 每一种填充内容配一圈**同色系**的描边。
+     *
+     * <p>不用淡灰：灰和洞里的青、紫、金都不挨着，于是看起来像另贴了一条边。
+     * 这里给每个内容挑一个和它最亮那部分同族的颜色，描边就变成洞的延伸而不是外加的框。</p>
+     */
+    private static final java.util.Map<String, int[]> EDGE_COLORS = java.util.Map.of(
+            "arc_water", new int[] { 128, 236, 240 },        // 水纹：青绿
+            "arc_star_sky", new int[] { 172, 162, 255 },     // 星空隧道：蓝紫
+            "arc_ragnarok", new int[] { 208, 170, 255 },     // 雷电：紫白
+            "arc_volumetric", new int[] { 255, 232, 198 },   // 体积光：暖白
+            "arc_sky", new int[] { 196, 238, 255 },          // 云海：淡青
+            "arc_fantasy", new int[] { 136, 208, 255 },      // 幻想：冷青
+            "arc_rainbow", new int[] { 238, 224, 255 });     // 彩虹：近白微紫
+
     private SkyRift() {
     }
 
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger("silverstar/rift");
-    private static boolean loggedOk;
     private static boolean loggedFail;
 
     /** 光幕到这一刻之前可见（世界 tick 数）。用 tick 而不是毫秒：发包时只传“持续多少 tick”，
@@ -87,6 +105,12 @@ public final class SkyRift {
 
     /** 整片裂缝绕天空球转多少度。0 = 贴图原本的位置（正南）。只动左右，上下永远固定。 */
     private static float azimuthOffset;
+
+    /** 这一道裂缝要填的内容程序（空串 = 默认青白星河），在 {@link #show} 时冻结。 */
+    private static String domeContent = "";
+
+    /** 这一道裂缝是不是金色星召出来的（用暖金星空铺）。 */
+    private static boolean domeGold;
 
     /**
      * 让光幕出现一段时间。这是给指令和 SA 用的唯一入口。
@@ -101,6 +125,19 @@ public final class SkyRift {
      *                和 {@code onDomeAt} 里 {@code (sin az, cos az)} 的约定一致）
      */
     public static void show(int ticks, float azimuth) {
+        show(ticks, azimuth, "", false);
+    }
+
+    /**
+     * 同 {@link #show(int, float)}，但这道裂缝要填什么内容一并冻在这里。
+     *
+     * <p>内容由施法者挥刀那一刻手里那把刀决定（服务端随包发过来），之后换刀不会改变
+     * 已经展开的这一片——和刀光/幻影剑那批「特效属于出生时那把刀」的规矩一致。</p>
+     *
+     * @param content 内容程序名（{@code arc_water} 之类）；空串 = 默认的青白星河
+     * @param gold    用金色星的暖金星空铺洞
+     */
+    public static void show(int ticks, float azimuth, String content, boolean gold) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
@@ -111,6 +148,8 @@ public final class SkyRift {
             showEndTick = until;
             // 贴图那片裂缝的中心原本在方位 180，所以偏移量就是“目标 - 180”。
             azimuthOffset = wrapDegrees(azimuth - (AZ_LO + AZ_HI) * 0.5F);
+            domeContent = content == null ? "" : content;
+            domeGold = gold;
         }
     }
 
@@ -170,43 +209,58 @@ public final class SkyRift {
 
         PoseStack mv = RenderSystem.getModelViewStack();
         mv.pushPose();
-        mv.last().pose().identity();
-        mv.last().normal().identity();
-        // 顶点按「世界方位」算出来，这里把世界方向旋进相机空间——
-        // 于是它和月亮一样，永远钉在世界里的同一个方向。
-        // 不用四元数（它的正负约定害我们来回翻了几次），直接按 yaw/pitch 拼三个轴：
-        // 右 = (-cosYaw, 0, -sinYaw)、上 = (-sinYaw*sinPitch, cosPitch, cosYaw*sinPitch)、
-        // 前方 = (-sinYaw*cosPitch, -sinPitch, cosYaw*cosPitch)，相机看向 -Z 所以第三行取负。
-        mv.mulPoseMatrix(cameraToWorldInverse(event.getCamera()));
-        RenderSystem.applyModelViewMatrix();
-
-        RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
-        domeRadius = radiusInsideFarPlane(event.getProjectionMatrix());
-        mc.getMainRenderTarget().bindWrite(true);
-        RenderSystem.enableBlend();
-        RenderSystem.disableCull();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableDepthTest();
-
+        // push 之后的所有东西——矩阵、投影、绑目标、GL 状态、顶点——全待在同一个 try 里。
+        // 只要其中一步抛（这一帧的 shader 没编译上、顶点装不下、绑定失败），
+        // finally 都会把矩阵和 GL 状态拉回原样；否则后面整帧世界都带着半截相机空间画。
         try {
+            mv.last().pose().identity();
+            mv.last().normal().identity();
+            // 顶点按「世界方位」算出来，这里把世界方向旋进相机空间——
+            // 于是它和月亮一样，永远钉在世界里的同一个方向。
+            // 不用四元数（它的正负约定害我们来回翻了几次），直接按 yaw/pitch 拼三个轴：
+            // 右 = (-cosYaw, 0, -sinYaw)、上 = (-sinYaw*sinPitch, cosPitch, cosYaw*sinPitch)、
+            // 前方 = (-sinYaw*cosPitch, -sinPitch, cosYaw*cosPitch)，相机看向 -Z 所以第三行取负。
+            mv.mulPoseMatrix(cameraToWorldInverse(event.getCamera()));
+            RenderSystem.applyModelViewMatrix();
+
+            RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+            domeRadius = radiusInsideFarPlane(event.getProjectionMatrix());
+            mc.getMainRenderTarget().bindWrite(true);
+            RenderSystem.enableBlend();
+            RenderSystem.disableCull();
+            RenderSystem.depthMask(false);
+            RenderSystem.enableDepthTest();
+
             MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
-            // 一块贴片搞定：形状靠遮罩图的 alpha，颜色和星点靠星空程序。
-            RenderType starType = StarRenderTypes.type(StarSlot.SKY, RIFT_MASK);
-            StarShaders.updateSkyFixed(time * SKY_FLOW);
+            // 洞里填什么在 show() 那一刻就冻住了：之后换刀不会改这一片。
+            String content = domeContent == null ? "" : domeContent;
+            boolean contentFill = !content.isEmpty();
+            boolean goldFill = !contentFill && domeGold;
+
+            // 一块贴片搞定：形状靠遮罩图的 alpha，颜色和星点靠着色程序。
+            RenderType starType = StarRenderTypes.type(StarSlot.SKY, RIFT_MASK, content);
+            if (contentFill) {
+                // 抄来的那七份内容：不透明度 1，当背景里的洞，别让它透出天空。
+                StarShaders.applyDomeContent(time * SKY_FLOW, content);
+            } else if (goldFill) {
+                // 金色星：参数与默认那条一模一样，只把底色和星点换成暖色。
+                StarShaders.updateSkyGold(time * SKY_FLOW);
+            } else {
+                StarShaders.updateSkyFixed(time * SKY_FLOW);
+            }
             emitPatch(buffers.getBuffer(starType), eye);
             buffers.endBatch(starType);
 
-            // 沿着轮廓的那圈描边
+            // 沿着轮廓的那圈描边：跟着洞里填的内容走同色系，默认仍是青白。
+            int[] edge = contentFill ? EDGE_COLORS.get(content) : (goldFill ? EDGE_GOLD : null);
             RenderType edgeType = StarRenderTypes.edge(RIFT_EDGE);
-            emitEdgePatch(buffers.getBuffer(edgeType), eye, EDGE_ALPHA);
+            emitEdgePatch(buffers.getBuffer(edgeType), eye, EDGE_ALPHA,
+                    edge == null ? EDGE_R : edge[0],
+                    edge == null ? EDGE_G : edge[1],
+                    edge == null ? EDGE_B : edge[2]);
             buffers.endBatch(edgeType);
 
-            if (!loggedOk) {
-                loggedOk = true;
-                LOG.info("rift drawn: eye={} radius={} shader={}",
-                        eye.x, domeRadius, StarShaders.get(StarSlot.SKY) != null);
-            }
         } catch (Throwable failure) {
             // 画不出来也不能连累整帧
             if (!loggedFail) {
@@ -228,7 +282,7 @@ public final class SkyRift {
      * <p>几何跟星空层完全一样（同一块贴片、同一套 UV），只是换了着色器和贴图：
      * 那张图的 alpha 就是"边界那一圈"，颜色走顶点色，于是描边能跟着形状一起弯。</p>
      */
-    private static void emitEdgePatch(VertexConsumer vc, Vec3 eye, int alpha) {
+    private static void emitEdgePatch(VertexConsumer vc, Vec3 eye, int alpha, int red, int green, int blue) {
         for (int i = 0; i < GRID_U; i++) {
             float s0 = i / (float) GRID_U;
             float s1 = (i + 1) / (float) GRID_U;
@@ -244,21 +298,21 @@ public final class SkyRift {
                 float[] c = onDomeAt(s1, f1, eye);
                 float[] d = onDomeAt(s0, f1, eye);
 
-                edgeVertex(vc, alpha, a[0], a[1], a[2], s0, v0);
-                edgeVertex(vc, alpha, b[0], b[1], b[2], s1, v0);
-                edgeVertex(vc, alpha, c[0], c[1], c[2], s1, v1);
+                edgeVertex(vc, alpha, red, green, blue, a[0], a[1], a[2], s0, v0);
+                edgeVertex(vc, alpha, red, green, blue, b[0], b[1], b[2], s1, v0);
+                edgeVertex(vc, alpha, red, green, blue, c[0], c[1], c[2], s1, v1);
 
-                edgeVertex(vc, alpha, a[0], a[1], a[2], s0, v0);
-                edgeVertex(vc, alpha, c[0], c[1], c[2], s1, v1);
-                edgeVertex(vc, alpha, d[0], d[1], d[2], s0, v1);
+                edgeVertex(vc, alpha, red, green, blue, a[0], a[1], a[2], s0, v0);
+                edgeVertex(vc, alpha, red, green, blue, c[0], c[1], c[2], s1, v1);
+                edgeVertex(vc, alpha, red, green, blue, d[0], d[1], d[2], s0, v1);
             }
         }
     }
 
     /** 描边顶点：格式是 POSITION_COLOR_TEX，所以只喂位置、颜色、UV 三样。 */
-    private static void edgeVertex(VertexConsumer vc, int alpha,
+    private static void edgeVertex(VertexConsumer vc, int alpha, int red, int green, int blue,
                                    float x, float y, float z, float u, float v) {
-        vc.vertex(x, y, z).color(EDGE_R, EDGE_G, EDGE_B, alpha).uv(u, v).endVertex();
+        vc.vertex(x, y, z).color(red, green, blue, alpha).uv(u, v).endVertex();
     }
 
     /**
@@ -355,7 +409,6 @@ public final class SkyRift {
             AZ_HI = root.get("azHi").getAsFloat();
             EL_LO = root.get("elLo").getAsFloat();
             EL_HI = root.get("elHi").getAsFloat();
-            LOG.info("rift range: az {}..{}, el {}..{}", AZ_LO, AZ_HI, EL_LO, EL_HI);
         } catch (Throwable failure) {
             LOG.warn("rift range json missing, using defaults", failure);
         }

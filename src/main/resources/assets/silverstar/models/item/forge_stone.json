@@ -1,0 +1,7 @@
+{
+    "parent": "slashblade:item/ingot",
+    "textures": {
+        "layer0": "slashblade:item/soul"
+    },
+    "gui_light": "front"
+}

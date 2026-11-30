@@ -1,0 +1,14 @@
+{
+  "star_shot_shoot": {
+    "subtitle": "subtitles.silverstar.star_shot_shoot",
+    "sounds": [
+      "silverstar:star_shot_shoot"
+    ]
+  },
+  "star_shot_hit": {
+    "subtitle": "subtitles.silverstar.star_shot_hit",
+    "sounds": [
+      "silverstar:star_shot_hit"
+    ]
+  }
+}

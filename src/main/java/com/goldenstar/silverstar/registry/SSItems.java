@@ -1,34 +1,41 @@
 package com.goldenstar.silverstar.registry;
 
 import com.goldenstar.silverstar.Silverstar;
+import com.goldenstar.silverstar.item.ForgeStoneItem;
+import com.goldenstar.silverstar.item.MythTerrorItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.Tiers;
 import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * 本模组自己的物品登记表。
+ * 本模组自己的物品表。
  *
- * <p>目前只有一个试验品 {@code cosmic_demo}：数值和贴图都照抄钻石剑，唯一不同的是它的<b>画法</b>——
- * 由 {@link com.goldenstar.silverstar.client.CosmicItemModel} 接管，在剑身轮廓里铺一层程序化星云，
- * 外面再套一圈柔光。做它是为了在拔刀剑之外，先单独验证「一把普通物品怎么被画成宇宙刀」。</p>
+ * <p>拔刀剑的刀不是我们的物品——所有刀共用 {@code slashblade:slashblade} 一个物品，
+ * 刀的身份写在 NBT 与 {@code named_blades/*.json} 里。所以这张表里只有「不是刀」的东西，
+ * 目前只有一枚材料：{@link #MYTH_TERROR}。</p>
+ *
+ * <p>{@link DeferredRegister} 的原因和别处一样：构造器跑的时候物品注册表还没开，
+ * 只能先把工厂函数排队，等 Forge 开表时再真正 new。</p>
  */
 public final class SSItems {
+    /** 物品注册表。要在 {@code Silverstar} 的构造器里 {@code register(bus)} 一次，否则表里什么都没有。 */
     public static final DeferredRegister<Item> ITEMS =
-            DeferredRegister.create(net.minecraftforge.registries.ForgeRegistries.ITEMS, Silverstar.MODID);
-
-    /** 钻石剑数值：攻击 3、攻速 -2.4、1561 耐久（全部由 {@link Tiers#DIAMOND} 与构造参数决定）。 */
-    public static final RegistryObject<Item> COSMIC_DEMO = ITEMS.register("cosmic_demo",
-            () -> new SwordItem(Tiers.DIAMOND, 3, -2.4F, new Item.Properties()));
+            DeferredRegister.create(ForgeRegistries.ITEMS, Silverstar.MODID);
 
     /**
-     * 照搬试验品 {@code sec_demo}：贴图与遮罩都用对方那套，用来比对「视觉是否一模一样」。
-     *
-     * <p>数值随便：它只是画法试验，不是要玩的刀。</p>
+     * 「神秘▮▮恐怖」——用耀魂偏方三八面体在刀挂台上换来的材料。
+     * 名字带两个乱码字符（语言文件里用 {@code §k}），永远附魔光效，贴图与模型直接借拔刀剑的三八面体。
      */
-    public static final RegistryObject<Item> SEC_DEMO = ITEMS.register("sec_demo",
-            () -> new SwordItem(Tiers.DIAMOND, 3, -2.4F, new Item.Properties()));
+    public static final RegistryObject<Item> MYTH_TERROR =
+            ITEMS.register("myth_terror", () -> new MythTerrorItem(new Item.Properties().stacksTo(16)));
+
+    /**
+     * 「锻刀石」——用耀魂铁锭在刀挂台上换来的消耗品，砸一次刀给 500 杀敌数 + 1 精炼。
+     * 模型贴图借拔刀剑的耀魂铁锭，同样恒带附魔光效。
+     */
+    public static final RegistryObject<Item> FORGE_STONE =
+            ITEMS.register("forge_stone", () -> new ForgeStoneItem(new Item.Properties().stacksTo(64)));
 
     private SSItems() {
     }

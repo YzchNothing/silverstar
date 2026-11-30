@@ -14,7 +14,7 @@ public final class RiftClientHandler {
     private RiftClientHandler() {
     }
 
-    public static void onRift(int ticks, float azimuth) {
-        SkyRift.show(ticks, azimuth);
+    public static void onRift(int ticks, float azimuth, String content, boolean gold) {
+        SkyRift.show(ticks, azimuth, content, gold);
     }
 }

@@ -1,0 +1,17 @@
+{
+  "name": "silverstar:test_koseki",
+  "properties": {
+    "attack_base": 4.0,
+    "max_damage": 60,
+    "slash_art": "slashblade:drive_vertical",
+    "sword_type": [
+      "bewitched"
+    ]
+  },
+  "render": {
+    "carry_type": "ninja",
+    "model": "slashblade:model/named/dios/dios.obj",
+    "texture": "silverstar:model/test_koseki.png",
+    "summon_sword_color": 3158064
+  }
+}

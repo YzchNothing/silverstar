@@ -1,0 +1,52 @@
+{
+  "type": "slashblade:shaped_blade",
+  "blade": "silverstar:anubis_starfantasy",
+  "category": "equipment",
+  "key": {
+    "A": {
+      "item": "minecraft:soul_lantern"
+    },
+    "B": {
+      "item": "silverstar:myth_terror"
+    },
+    "C": {
+      "item": "minecraft:soul_lantern"
+    },
+    "D": {
+      "item": "silverstar:myth_terror"
+    },
+    "E": {
+      "type": "slashblade:blade",
+      "item": "slashblade:slashblade",
+      "request": {
+        "name": "slashblade:koseki"
+      }
+    },
+    "F": {
+      "item": "silverstar:myth_terror"
+    },
+    "G": {
+      "item": "minecraft:nether_star"
+    },
+    "H": {
+      "type": "slashblade:blade",
+      "item": "slashblade:slashblade",
+      "request": {
+        "name": "silverstar:silver_star",
+        "kill": 10000
+      }
+    },
+    "I": {
+      "item": "minecraft:nether_star"
+    }
+  },
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "result": {
+    "item": "slashblade:slashblade"
+  },
+  "show_notification": true
+}

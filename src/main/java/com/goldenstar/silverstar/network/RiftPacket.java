@@ -13,15 +13,20 @@ import net.minecraft.network.FriendlyByteBuf;
  *
  * @param ticks   裂痕显示多少 tick（20 tick = 1 秒）
  * @param azimuth 裂痕中心朝哪个方位（0 = 正南，90 = 正东，±180 = 正北）
+ * @param content 洞里填哪份内容程序（空串 = 默认那道青白星河）。由施法者<b>挥刀那一刻</b>手里
+ *                那把刀决定，随包发出去冻结，之后换刀不会改洞里已经展开的那一片
+ * @param gold    施法者手里是金色星：用它的暖金星空铺洞
  */
-public record RiftPacket(int ticks, float azimuth) {
+public record RiftPacket(int ticks, float azimuth, String content, boolean gold) {
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeVarInt(ticks);
         buf.writeFloat(azimuth);
+        buf.writeUtf(content == null ? "" : content);
+        buf.writeBoolean(gold);
     }
 
     public static RiftPacket decode(FriendlyByteBuf buf) {
-        return new RiftPacket(buf.readVarInt(), buf.readFloat());
+        return new RiftPacket(buf.readVarInt(), buf.readFloat(), buf.readUtf(), buf.readBoolean());
     }
 }

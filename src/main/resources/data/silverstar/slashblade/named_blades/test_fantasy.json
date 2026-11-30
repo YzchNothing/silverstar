@@ -1,0 +1,71 @@
+{
+    "enchantments":  [
+                         {
+                             "id":  "minecraft:sharpness",
+                             "lvl":  1
+                         }
+                     ],
+    "name":  "silverstar:test_fantasy",
+    "properties":  {
+                       "attack_base":  4.0,
+                       "max_damage":  60,
+                       "slash_art":  "slashblade:judgement_cut",
+                       "sword_type":  [
+                                          "bewitched"
+                                      ]
+                   },
+    "render":  {
+                   "model":  "slashblade:model/named/dios/dios.obj",
+                   "texture":  "silverstar:model/test_fantasy.png",
+                   "carry_type":  "ninja",
+                   "star_render":  {
+                                       "family":  "silver",
+                                       "bg_base":  [
+                                                       0.1,
+                                                       0.225,
+                                                       0.3
+                                                   ],
+                                       "bg_amp":  [
+                                                      0.0,
+                                                      0.075,
+                                                      0.05
+                                                  ],
+                                       "bg_phase":  [
+                                                        0.0,
+                                                        0.0,
+                                                        1.5707964
+                                                    ],
+                                       "star_base":  [
+                                                         0.4,
+                                                         0.6,
+                                                         0.7
+                                                     ],
+                                       "star_jitter":  [
+                                                           0.3,
+                                                           0.4,
+                                                           0.3
+                                                       ],
+                                       "arc":  "arc_fantasy",
+                                       "slots":  {
+                                                     "wave":  {
+                                                                  "content":  "arc_fantasy"
+                                                              },
+                                                     "phantom":  {
+                                                                     "content":  "arc_fantasy"
+                                                                 },
+                                                     "wind":  {
+                                                                  "content":  "arc_fantasy"
+                                                              },
+                                                     "lockon":  {
+                                                                    "content":  "arc_fantasy"
+                                                                },
+                                                     "blade":  {
+                                                                   "content":  "arc_fantasy"
+                                                               },
+                                                     "sky":  {
+                                                                 "content":  "arc_fantasy"
+                                                             }
+                                                 }
+                                   }
+               }
+}

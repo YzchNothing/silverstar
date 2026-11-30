@@ -61,3 +61,17 @@ _材质/**/_*.json
 # 源码在 D:\GoldenStar\mod构建\StarRender（不进任何仓库）；这里只放它编译出来的 jar，
 # 构建时由 build.gradle 解包合并进 mod jar，玩家仍然只装一个 jar。
 !libs/starrender-*.jar
+
+# ---- 本地构建/部署副本 ----
+# _发布 是每次构建后拷一份的发布目录，_备份 是旧 jar 与垃圾 jar 的回收站，都不进仓库。
+_发布/
+_备份/
+# ---- 只提交主要文件夹 ----
+# 仓库只保留 src/ 与 Gradle 构建所需文件；下面这些留在硬盘上、由 git 忽略：
+#   _材质  作画脚本与中间产物    tools  分析/生成脚本
+#   docs   预览图与文档          _备份  旧 jar 回收站    build.bat  本地一键构建
+_材质/
+tools/
+docs/
+_备份/
+build.bat

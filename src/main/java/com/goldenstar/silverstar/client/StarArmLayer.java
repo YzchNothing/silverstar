@@ -17,6 +17,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 左臂的星空壳。
@@ -96,25 +98,35 @@ public final class StarArmLayer extends RenderLayer<AbstractClientPlayer, Player
         float time = (Minecraft.getInstance().level == null ? 0L
                 : Minecraft.getInstance().level.getGameTime()) * 0.05F;
         StarRender palette = paletteOf(blade, heldOf(player));
+        if (palette == null) {
+            // 触发它的那把刀没有 star_render（或解析失败）：没有配色可上，索性不画。
+            return;
+        }
         StarShaders.updateArm(time, palette);
 
         RenderType type = StarRenderTypes.type(StarSlot.ARM, MASK);
         VertexConsumer vc = buffers.getBuffer(type);
 
         pose.pushPose();
-        model.leftArm.translateAndRotate(pose);
-        Matrix4f mat = pose.last().pose();
+        // 这一层挂在玩家渲染器上，拿到的就是世界渲染那条栈；顶点写一半抛异常也不能把栈留在半截。
+        try {
+            model.leftArm.translateAndRotate(pose);
+            Matrix4f mat = pose.last().pose();
 
-        // 六个面：颜色统一给白，透明度全交给遮罩贴图的 alpha。
-        // 前后左右四个面按 y 取 v，于是"上淡下浓"是连续的；上下两个小面 v 固定。
-        quad(vc, mat, light, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
-        quad(vc, mat, light, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0);
-        quad(vc, mat, light, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
-        quad(vc, mat, light, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1);
-        quad(vc, mat, light, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
-        quad(vc, mat, light, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0);
-
-        pose.popPose();
+            // 六个面：颜色统一给白，透明度全交给遮罩贴图的 alpha。
+            // 前后左右四个面按 y 取 v，于是"上淡下浓"是连续的；上、下两个小面 v 固定。
+            // u 是"绕臂一圈"的坐标（0~1 首尾相接），只给 fantasy 那套云用：把它当圆柱展开，
+            // 云就绕着手臂走、跟着手臂动，而不是像屏幕空间着色器那样贴在屏幕上。
+            quad(vc, mat, light, 0.00F, 0.25F, false, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+            quad(vc, mat, light, 0.25F, 0.50F, false, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0);
+            quad(vc, mat, light, 0.50F, 0.75F, false, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+            quad(vc, mat, light, 0.75F, 1.00F, false, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1);
+            quad(vc, mat, light, 0.00F, 1.00F, false, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+            // 手腕那一端面：整块实心（alpha 不受遮罩与云影响），否则从侧面看手腕处是"半透明的截面"。
+            quad(vc, mat, light, 0.00F, 1.00F, true, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0);
+        } finally {
+            pose.popPose();
+        }
 
         if (buffers instanceof MultiBufferSource.BufferSource source) {
             // 立刻提交：这一层的 uniform 是按程序存的，留着不画会被别的绘制覆盖掉。
@@ -124,6 +136,7 @@ public final class StarArmLayer extends RenderLayer<AbstractClientPlayer, Player
 
     /** 画一个四边形，v 坐标按它在手臂上的高度算，让渐变的走向和贴图一致。 */
     private static void quad(VertexConsumer vc, Matrix4f mat, int light,
+                             float uLeft, float uRight, boolean opaque,
                              float xa, float ya, float za,
                              float xb, float yb, float zb,
                              float xc, float yc, float zc,
@@ -131,11 +144,13 @@ public final class StarArmLayer extends RenderLayer<AbstractClientPlayer, Player
         float[] xs = {xa, xb, xc, xd};
         float[] ys = {ya, yb, yc, yd};
         float[] zs = {za, zb, zc, zd};
+        float[] us = {uLeft, uRight, uRight, uLeft};
         for (int i = 0; i < 4; i++) {
             float v = (ys[i] - LIFT - TOP) / (BOTTOM - TOP);
             vc.vertex(mat, xs[i] * U, ys[i] * U, zs[i] * U)
-                    .color(255, 255, 255, 255)
-                    .uv(0.5F, v)
+                    // alpha 通道当"实心标记"传进着色器：0 = 走遮罩渐变，255 = 这一面整块不透明。
+                    .color(255, 255, 255, opaque ? 255 : 0)
+                    .uv(us[i], v)
                     .overlayCoords(OverlayTexture.NO_OVERLAY)
                     .uv2(light)
                     .normal(0.0F, 0.0F, 1.0F)
@@ -176,12 +191,13 @@ public final class StarArmLayer extends RenderLayer<AbstractClientPlayer, Player
             }
         }
         if (mode == SSConfig.ARM_MODE_ALWAYS) {
-            // 不看背包也必须有个颜色。“自动”时这样决定：快捷栏里能找到金色星就用金，
-            // 否则用青——这样选项二不至于永远只有一种颜色。
+            // 不看背包也必须有个颜色：能找出哪把就用哪把的星空（银星青、金星金、幻想蓝白），
+            // 一把都没有时才退回青色——不能像以前那样只认金/银两档，否则幻想会被画成银星。
             Inventory hotbar = player.getInventory();
             for (int slot = 0; slot < 9; slot++) {
-                if (OurBlade.of(hotbar.getItem(slot)) == GOLD) {
-                    return GOLD;
+                OurBlade kind = OurBlade.armOf(hotbar.getItem(slot));
+                if (kind != NONE) {
+                    return kind;
                 }
             }
             return SILVER;
@@ -190,7 +206,7 @@ public final class StarArmLayer extends RenderLayer<AbstractClientPlayer, Player
             // 快捷栏 = 背包的第 0~8 格。
             Inventory slots = player.getInventory();
             for (int slot = 0; slot < 9; slot++) {
-                OurBlade kind = OurBlade.of(slots.getItem(slot));
+                OurBlade kind = OurBlade.armOf(slots.getItem(slot));
                 if (kind != NONE) {
                     return kind;
                 }
@@ -200,7 +216,7 @@ public final class StarArmLayer extends RenderLayer<AbstractClientPlayer, Player
         if (heldOf(player) != NONE) {
             return NONE;                         // 刀在手上，力量在刀上
         }
-        return OurBlade.of(player.getInventory().getItem(0));
+        return OurBlade.armOf(player.getInventory().getItem(0));
     }
 
     /**
@@ -227,6 +243,6 @@ public final class StarArmLayer extends RenderLayer<AbstractClientPlayer, Player
 
     /** 这个玩家主手上拿着我们哪把刀（NONE = 没有）。 */
     private static OurBlade heldOf(AbstractClientPlayer player) {
-        return OurBlade.of(player.getMainHandItem());
+        return OurBlade.armOf(player.getMainHandItem());
     }
 }

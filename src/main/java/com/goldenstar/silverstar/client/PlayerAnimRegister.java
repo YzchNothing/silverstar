@@ -36,6 +36,11 @@ final class PlayerAnimRegister {
         put(SSComboStates.PARADISE_FALLS_JUST.getId(), JUST_START, JUST_END);
         // 「余烬」用原版连段 C 那一整段动作（400~488 帧）。
         put(SSComboStates.EMBER.getId(), 400.0D, 488.0D);
+        // 「星击」借强化连段 a4_ex：刀的动作是 800~839，人体动作在同一份文件里是 800~894
+        // （原版 PlayerAnimationOverrider 表里 COMBO_A4_EX 就是这两组数）。
+        put(SSComboStates.STAR_SHOT.getId(), 800.0D, 894.0D);
+        // 「终幕」借强化连段 a5ex：原版表里 COMBO_A5 的人体动作就是 900~1061。
+        put(SSComboStates.ZHONG_MU.getId(), 900.0D, 1061.0D);
     }
 
     private static void put(net.minecraft.resources.ResourceLocation state, double start, double end) {
