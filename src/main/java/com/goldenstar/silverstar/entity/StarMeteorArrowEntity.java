@@ -24,17 +24,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 星陨的主箭：从落点上空垂直落下，撞到地面那一刻在原地下一场箭雨。
- *
- * <p>这一层是照秘法涡流星云之弓的结构拆的——原作也是「主箭飞出去，命中点调用
- * {@code triggerArrowRain} 生成一堆子箭」，子箭的落点范围、生成高度、速度倍率全部以主箭
- * 的落点为基准。我们这里把主箭的来源换成指令：{@code /star meteor} 在施放者周围随机取一个
- * 落点，从落点上空生成一颗主箭，速度在 {@code 1.0 ~ 3.0 格/刻} 之间随机，落地即开雨。</p>
- *
- * <p>主箭只认方块，不撞生物（{@link #canHitEntity} 恒为 false）：定的是「撞到方块/地面
- * 才召唤箭雨」，穿过去比被路过的小怪截胡更符合这个用法。</p>
- *
- * <p>伤害跟着玩家走：{@code 玩家当前攻击力 × 0.75}，在<b>射出那一刻</b>算好并冻结，
- * 之后换刀换装备都不影响已经射出去的这一发。</p>
+ * <p>结构照秘法涡流星云之弓拆的：原作也是主箭命中点调 {@code triggerArrowRain} 生成子箭，子箭的落点范围、
+ * 生成高度、速度倍率都以主箭落点为基准。这里把来源换成指令：{@code /star meteor} 在施放者周围随机取落点，
+ * 从落点上空生成主箭，速度在 {@code 1.0 ~ 3.0 格/刻} 随机，落地即开雨。</p>
+ * <p>主箭只认方块、不撞生物（{@link #canHitEntity} 恒为 false）：定的是「撞到方块/地面才召唤箭雨」，
+ * 穿过去比被路过的小怪截胡更符合用法。伤害 {@code 玩家当前攻击力 × 0.75}，射出那一刻算好并冻结，
+ * 之后换刀换装备都不影响已射出的这一发。</p>
  */
 public class StarMeteorArrowEntity extends Projectile implements MeteorVisual {
 
@@ -86,11 +81,8 @@ public class StarMeteorArrowEntity extends Projectile implements MeteorVisual {
         this.noCulling = true;
     }
 
-    /**
-     * 在施放者头顶生成一颗主箭，竖直向下飞，落地时下 {@code count} 颗的星陨。
-     *
-     * @return 生成的主箭（已经加进世界。
-     */
+    /** 在施放者头顶生成一颗主箭，竖直向下飞，落地时下 {@code count} 颗的星陨。
+     *  @return 生成的主箭（已经加进世界）。 */
     public static StarMeteorArrowEntity cast(ServerLevel level, Player player, int count) {
         // 伤害跟着玩家当前攻击力走（含手上刀与药水加成），主箭落地时再按这个数开雨。
         float damage = StarMeteorEntity.damageOf(player);

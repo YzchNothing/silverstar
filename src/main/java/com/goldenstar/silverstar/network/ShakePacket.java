@@ -4,10 +4,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 服务端 → 客户端：让 {@code center} 半径内的玩家镜头抖起来。
- *
- * <p>参数含义与秘法涡流的 {@code ScreenShakeHelper.shakeInRadius} 一致，只是走网络发出去，
- * 这样多人服务器上也会抖（原作的调用点写在服务端分支里，数据落在服务端的表里，多人时是失效的）。</p>
+ * 服务端 → 客户端：让 {@code center} 半径内的玩家镜头抖动。参数同秘法涡流
+ * {@code ScreenShakeHelper.shakeInRadius}，但走网络发送——原作写在服务端分支、数据落在服务端表里，多人时失效。
  */
 public record ShakePacket(float intensity, int duration, int typeId, float frequency, Vec3 center, double radius) {
 

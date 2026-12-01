@@ -1,13 +1,13 @@
 {
   "type": "slashblade:shaped_blade",
-  "blade": "silverstar:anubis_starfantasy",
   "category": "equipment",
+  "blade": "silverstar:anubis_starfantasy",
   "key": {
     "A": {
-      "item": "minecraft:soul_lantern"
+      "item": "minecraft:nether_star"
     },
     "B": {
-      "item": "silverstar:myth_terror"
+      "item": "silverstar:revenant_will_replica"
     },
     "C": {
       "item": "minecraft:soul_lantern"
@@ -19,25 +19,34 @@
       "type": "slashblade:blade",
       "item": "slashblade:slashblade",
       "request": {
-        "name": "slashblade:koseki"
+        "name": "slashblade:koseki",
+        "kill": 2000
       }
     },
     "F": {
       "item": "silverstar:myth_terror"
     },
     "G": {
-      "item": "minecraft:nether_star"
+      "type": "slashblade:blade",
+      "item": "slashblade:slashblade",
+      "request": {
+        "name": "slashblade:sange"
+      }
     },
     "H": {
       "type": "slashblade:blade",
       "item": "slashblade:slashblade",
       "request": {
         "name": "silverstar:silver_star",
-        "kill": 10000
+        "kill": 6000
       }
     },
     "I": {
-      "item": "minecraft:nether_star"
+      "type": "slashblade:blade",
+      "item": "slashblade:slashblade",
+      "request": {
+        "name": "slashblade:yamato"
+      }
     }
   },
   "pattern": [

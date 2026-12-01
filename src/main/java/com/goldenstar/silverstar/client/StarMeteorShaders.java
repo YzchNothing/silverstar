@@ -19,9 +19,8 @@ import java.io.IOException;
 /**
  * 星陨拖尾用的 {@code cosmic_neo_meteor} 程序。
  *
- * <p>这一份<b>逐行照搬</b>秘法涡流的 {@code ModShaders.setCosmicShader}
- * （作者 Luoee 已授权），只把 {@code arcanevortex} 换成 {@code silverstar}、
- * 把 {@code CosmicShaders.xxx} 换成本类的 uniform 字段。改的时候不许「重写」，
+ * <p>逐行照搬秘法涡流的 {@code ModShaders.setCosmicShader}（作者 Luoee 已授权），只把 {@code arcanevortex}
+ * 换成 {@code silverstar}、把 {@code CosmicShaders.xxx} 换成本类的 uniform 字段。改的时候不许「重写」，
  * 数组下标与参数顺序必须和原文一字不差。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)

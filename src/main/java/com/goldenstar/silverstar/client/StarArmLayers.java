@@ -10,10 +10,8 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * 把 {@link StarArmLayer} 挂到玩家模型上。
  *
- * <p>只注册玩家：原版有两种手臂模型——{@code default}（4 像素宽）和 {@code slim}（3 像素宽，细手臂皮肤），
- * 两个渲染器各挂一份。别的生物不挂，所以僵尸、村民身上不会长星空。</p>
- *
- * <p>这个事件由 Forge 在客户端启动时发一次，那时所有实体渲染器都造好了，正好往里塞层。</p>
+ * <p>只注册玩家：原版两种手臂模型——{@code default}（4 像素宽）和 {@code slim}（3 像素宽，细手臂皮肤）——
+ * 各挂一份，别的生物不挂，所以僵尸、村民身上不会长星空。事件在客户端启动时发一次，那时实体渲染器都已造好。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class StarArmLayers {

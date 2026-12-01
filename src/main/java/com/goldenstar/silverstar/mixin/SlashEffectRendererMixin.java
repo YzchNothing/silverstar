@@ -16,20 +16,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 把纯银星放出的刀光换成星空层。
+ * 把纯银星放出的刀光换成星空层：不额外加一遍，而是接管原版的几次绘制调用——只有确认刀光出自手持纯银星的玩家时，
+ * 才换一个 {@link net.minecraft.client.renderer.RenderType}，其余参数（位姿、模型、组名、颜色、alpha、UV 偏移）原样保留。
  *
- * <p>原版渲染器画一道刀光要调好几次绘制（按评级档位走不同分支）。我们<b>不额外加一遍</b>，
- * 而是把那几次调用接管掉：只有确认这刀光出自手持纯银星的玩家时，才换一个 {@link net.minecraft.client.renderer.RenderType} 给它，
- * 其余参数（位姿、模型、组名、颜色、alpha、UV 偏移）原样保留。</p>
- *
- * <p>两个容易踩的点，改这里之前先看：</p>
- * <ul>
- *   <li><b>要拦的是 {@code render(...)} 这个具体方法，不是 {@code m_7392_}。</b>
- *       {@code m_7392_} 只是泛型桥接，里面没有绘制调用点，拦它结果是“0/1 命中”直接加载失败。</li>
- *   <li><b>Redirect 的处理方法必须是实例方法（现在就是），不能加 static。</b>
- *       规则是被注入的那个 {@code render} 是实例方法，处理方法的修饰符必须跟它一致；
- *       写成 static 会在启动时报 {@code 'static' modifier of handler method does not match target}。</li>
- * </ul>
+ * <p>两个坑：要拦的是 {@code render(...)} 具体方法而不是泛型桥接 {@code m_7392_}（里面没有绘制调用点，0/1 命中直接加载失败）；
+ * Redirect 处理方法必须是实例方法，加 static 会报 {@code 'static' modifier of handler method does not match target}。</p>
  */
 @Mixin(SlashEffectRenderer.class)
 public abstract class SlashEffectRendererMixin {
@@ -66,10 +57,8 @@ public abstract class SlashEffectRendererMixin {
     private static final String SET_COL_INT = SSDescriptors.SET_COL_INT;
 
     /**
-     * 原版给每层设颜色。
-     *
-     * <p>一般情况原样放行，颜色由刀本身决定。只有余烬的刀光例外：原版那几层偏白，
-     * 单靠实体颜色出不来刀色，这里把刀自己的颜色乘上去。</p>
+     * 原版给每层设颜色：一般原样放行，只有余烬的刀光例外——原版那几层偏白，单靠实体颜色出不来刀色，
+     * 这里把刀自己的颜色乘上去。
      */
     @Redirect(method = RENDER_IMPL, at = @At(value = "INVOKE", target = SET_COL_INT))
     private void silverstar$setCol(int argb) {

@@ -35,28 +35,20 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * 服务端指令：{@code /star rift [秒数]} 让天上的裂缝出现几秒再消失。
- *
- * <p>做成服务端指令而不是客户端指令，是为了多人服里也能用：服务端收指令、发 {@code RiftPacket}，
- * 周围 128 格内的玩家一起看见同一道缝。单人游戏里服务端就在本地，效果一样。</p>
- *
- * <p>裂缝朝向取“放的人当时朝着哪个方向”——SA 挥向哪边、缝就裂在哪边的天上。
- * 高度不动：裂缝在天空里的仰角范围是固定的，换朝向只是整片沿天空球横着转过去。</p>
- */
+/** 服务端 /star 指令组：{@code rift} 由服务端广播 {@code RiftPacket}，128 格内玩家共享同一道缝；裂缝高度固定，只按施放者朝向绕天空球转。 */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class SSCommands {
 
     /** 不带参数时默认露 5 秒。 */
     private static final int DEFAULT_TICKS = 100;
 
-    /** 没写朝向时的兜底：正南（就是贴图原本摆的位置）。 */
+    /** 没写朝向时兜底：正南（贴图原本朝向）。 */
     private static final float FALLBACK_AZIMUTH = 180.0F;
 
-    /** 不带参数时先播这一段：强化连段倒数第二个动作，正好两次挥砍。 */
+    /** 不带参数时默认播放：强化连段倒数第二个动作（两次挥砍）。 */
     private static final String DEFAULT_MOTION = "combo_a4_ex";
 
-    /** 补全用：把拔刀剑注册表里所有连段 id 都列出来。 */
+    /** 补全：列出拔刀剑注册表里的全部连段 id。 */
     private static final SuggestionProvider<CommandSourceStack> COMBO_SUGGESTIONS = (ctx, builder) -> {
         Set<ResourceLocation> keys = ComboStateRegistry.REGISTRY.get().getKeys();
         String[] ids = keys.stream().map(ResourceLocation::toString).toArray(String[]::new);
@@ -107,13 +99,7 @@ public final class SSCommands {
                                         .executes(ctx -> resetEndCooldown(ctx.getSource())))));
     }
 
-    /**
-     * /star starslow <秒> [目标]：给目标挂减帧。不写目标就取准心指向的那只。
-     *
-     * <p>准心射线 64 格，被方块挡住就按方块算。这里<b>不用</b> {@code player.pick}：
-     * 它只认 {@code isPickable()} 的实体，而很多模组假人（例如 {@code dummmmmmy:target_dummy}）
-     * 把自己设成不可拾取，于是准心永远选不中。这里自己打射线，只看 {@code LivingEntity}。</p>
-     */
+    /** /star starslow <秒> [目标]：给目标减帧；不写目标取准心 64 格内的生物（被方块挡住则按方块）。 */
     private static int slowFromCrosshair(CommandSourceStack source, double seconds) {
         if (!(source.getEntity() instanceof ServerPlayer player)) {
             source.sendFailure(Component.translatable("commands.silverstar.star.err.player_only.target"));
@@ -127,15 +113,14 @@ public final class SSCommands {
         return applySlow(source, seconds, picked);
     }
 
-    /**
-     * 沿视线找最近的生物，不看 {@code isPickable()}，但会被方块挡住。
-     */
+    /** 沿视线找最近的生物，不看 {@code isPickable()}，但会被方块挡住。 */
     private static LivingEntity pickLiving(ServerPlayer player, double reach) {
+        // 不用 player.pick：它只认 isPickable()，模组假人（如 dummmmmmy:target_dummy）不可拾取，准心永远选不中。
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0F);
         Vec3 end = eye.add(look.scale(reach));
 
-        // 方块挡路时，射线终点收到方块那里
+        // 方块挡路时，射线终点收到方块处
         HitResult blockHit = player.pick(reach, 1.0F, false);
         if (blockHit.getType() == HitResult.Type.BLOCK) {
             end = blockHit.getLocation();
@@ -192,12 +177,7 @@ public final class SSCommands {
         return 1;
     }
 
-    /**
-     * /star endtime：报一下手上这把刀的终幕冷却。
-     *
-     * <p>不需要管理员权限（这条指令没有 permission 要求），生存里也能随时看。
-     * 冷却记在刀身上、从施放那一刻算 666 秒，所以换刀就是另一份冷却。</p>
-     */
+    /** /star endtime：报告主手刀的终幕冷却；无需权限，冷却记在刀身、从施放算 666 秒，换刀即另一份。 */
     private static int showEndCooldown(CommandSourceStack source) {
         if (!(source.getEntity() instanceof ServerPlayer player)) {
             source.sendFailure(Component.translatable("commands.silverstar.star.err.player_only"));
@@ -246,13 +226,7 @@ public final class SSCommands {
         return 1;
     }
 
-    /**
-     * 给手上的拔刀剑挂一门剑技：写刀状态里的 {@code SpecialAttackType}。     *
-     * <p>拔刀剑按这一格决定右键蓄满松手放哪门 SA（{@code ISlashBladeState.getSlashArts()}），
-     * 不设就是默认的 {@code judgement_cut}。所以 SA 光注册还不够，刀上必须挂上它。</p>
-     *
-     * <p>id 不带命名空间时补 {@code silverstar:}，写全名可以挂原版剑技。</p>
-     */
+    /** 给主手刀挂剑技（写 {@code SpecialAttackType}）；不挂则默认 {@code judgement_cut}，id 不带命名空间补 {@code silverstar:}。 */
     private static int attachArts(CommandSourceStack source, String id) {
         if (!(source.getEntity() instanceof ServerPlayer player)) {
             source.sendFailure(Component.translatable("commands.silverstar.star.err.player_only.blade"));
@@ -280,12 +254,7 @@ public final class SSCommands {
         return 1;
     }
 
-    /**
-     * 给手上的拔刀剑挂一个特殊效果（{@code SpecialEffect}）。
-     *
-     * <p>正式做法是写在刀的 json 的 {@code special_effects} 列表里，测试时那样改要重启，
-     * 所以这里直接写刀状态。id 不带命名空间时补 {@code silverstar:}，写全名也能挂原版或附属包的效果。</p>
-     */
+    /** 给主手刀挂 {@code SpecialEffect}（正式做法写在刀 json 的 {@code special_effects}，测试直接写刀状态）；id 不带命名空间补 {@code silverstar:}。 */
     private static int attachEffect(CommandSourceStack source, String id) {
         if (!(source.getEntity() instanceof ServerPlayer player)) {
             source.sendFailure(Component.translatable("commands.silverstar.star.err.player_only.blade"));
@@ -317,15 +286,7 @@ public final class SSCommands {
         return 1;
     }
 
-    /**
-     * 直接播放拔刀剑的某一段连段动作，不走输入、不走连段进度。
-     *
-     * <p>实现就是官方给的那条路：{@code ISlashBladeState.updateComboSeq(实体, 连段 id)} ——
-     * 它会发 {@code BladeMotionEvent}、写 comboSeq、刷新 lastActionTime，再执行这段的 clickAction。
-     * 之后每刻的动画与挥砍（{@code tickAction} 里的 {@code AttackManager.doSlash}）由拔刀剑自己驱动。</p>
-     *
-     * <p>id 可以写全名 {@code slashblade:combo_a4_ex}，也可以只写 {@code combo_a4_ex}。</p>
-     */
+    /** 直接播放一段连段动作：{@code updateComboSeq} 会发 {@code BladeMotionEvent}、写 comboSeq、刷新 lastActionTime，后续动画与挥砍由拔刀剑驱动；id 可写全名或短名。 */
     private static int playMotion(CommandSourceStack source, String id) {
         if (!(source.getEntity() instanceof ServerPlayer player)) {
             source.sendFailure(Component.translatable("commands.silverstar.star.err.player_only.motion"));
@@ -337,8 +298,7 @@ public final class SSCommands {
             return 0;
         }
 
-        // 带命名空间就直接用；不带就先按我们的 modid 找（star_shot 这类自家连段），
-        // 找不到再按 slashblade 找（combo_a4_ex 这类原版连段）。
+        // 不带命名空间先找自家连段（star_shot 这类），再找原版（combo_a4_ex 这类）。
         ResourceLocation loc = null;
         if (id.indexOf(':') >= 0) {
             loc = ResourceLocation.tryParse(id);
@@ -359,8 +319,7 @@ public final class SSCommands {
     }
 
     private static int open(CommandSourceStack source, int ticks) {
-        // 开幕只有 SSNetwork.openRift 这一个入口（终幕调的是同一个），
-        // 这里只负责算回显用的数字，不再自己拼包参数。
+        // 开幕唯一入口是 SSNetwork.openRift（终幕同用），这里只算回显数字。
         if (source.getEntity() instanceof ServerPlayer player) {
             SSNetwork.RiftFill fill = SSNetwork.openRift(player, ticks);
             Component fillName = fill.content().isEmpty()

@@ -1,0 +1,6 @@
+{
+    "parent": "minecraft:item/generated",
+    "textures": {
+        "layer0": "silverstar:item/revenant_will_replica"
+    }
+}

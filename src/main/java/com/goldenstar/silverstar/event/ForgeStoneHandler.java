@@ -17,19 +17,12 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
- * 「耀魂铁锭 ⇄ 锻刀石」这条兑换线。
+ * 「耀魂铁锭 ⇄ 锻刀石」兑换，两个方向都在刀挂台上走 {@link SlashBladeEvent.BladeStandAttackEvent}
+ * （刀挂台是继承展示框的实体，无方块无 GUI，所有「拿东西摸刀」都挂这个事件）。
  *
- * <p>两个方向都在刀挂台上，走同一个可取消事件
- * {@link SlashBladeEvent.BladeStandAttackEvent}（拔刀剑 1.20.1 的刀挂台是继承原版展示框的实体，
- * 没有方块、没有 GUI，所有「拿东西摸刀」都挂在这个事件上）：</p>
- * <ul>
- *   <li><b>往下换</b>：手持 {@code slashblade:proudsoul_ingot} 左键刀挂台，台上那把刀杀敌数 ≥
- *       {@link #KILLS_PER_STONE} ⇒ 扣掉 500 杀敌数、消耗 1 个耀魂铁锭、掉一枚锻刀石。
- *       不足 500 ⇒ 只取消攻击（台子和刀都不受伤），什么都不消耗。</li>
- *   <li><b>往上砸</b>：手持锻刀石左键刀挂台 ⇒ 消耗 1 个锻刀石，台上那把刀杀敌数 +500、精炼 +1。</li>
- * </ul>
- *
- * <p>两条都是「只要手里是这两样东西就取消攻击」——刀挂台是展示框，不取消就会真的被砸掉、刀掉出来。</p>
+ * <p>手持 {@code slashblade:proudsoul_ingot} 左键且刀杀敌 ≥ {@link #KILLS_PER_STONE}（500）⇒ 扣 500 杀、
+ * 消耗 1 个铁锭、掉一枚锻刀石；手持锻刀石左键 ⇒ 消耗 1 个，刀 +500 杀、精炼 +1。
+ * 两条都是「手里是这两样就取消攻击」，否则展示框会被真的砸掉、刀掉出来。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ForgeStoneHandler {
@@ -56,8 +49,8 @@ public final class ForgeStoneHandler {
         Item stone = SSItems.FORGE_STONE.get();
 
         if (ingot != null && held.is(ingot) && !held.isEnchanted()) {
-            // 铁锭 → 锻刀石。只认<b>没附魔</b>的铁锭：附魔铁锭是原版「复制 SA」的钥匙
-            // （BlandStandEventHandler.eventCopySA 要吃它），我们得让路，不能把它当成兑换材料。
+            // 只认没附魔的铁锭：附魔铁锭是原版「复制 SA」的钥匙（BlandStandEventHandler.eventCopySA 要吃它），
+            // 这里得让路，不能当成兑换材料。
             event.setCanceled(true);
             if (player.level().isClientSide()) {
                 return;

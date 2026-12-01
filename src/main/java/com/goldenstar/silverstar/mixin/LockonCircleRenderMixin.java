@@ -13,18 +13,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * 锁定目标时那个圆环，换成星空。
+ * 锁定目标时那个圆环换成星空：它不是实体，是拔刀剑在 {@code RenderLivingEvent} 里顺手画的底座 + 两条血条弧，
+ * 共三次 {@code BladeRenderState.renderOverridedLuminous*} 调用；形状来自 {@code slashblade:model/util/lockon.obj}
+ * 的 {@code lockonBase}、{@code lockonHealthMask}、{@code lockonHealth} 三组，颜色来自 {@code setCol}。
  *
- * <p>这个环不是实体，是拔刀剑在 {@code RenderLivingEvent} 里顺手画的：一个底座加两条血条弧，
- * 一共三次 {@code BladeRenderState.renderOverridedLuminous*} 调用。形状来自
- * {@code slashblade:model/util/lockon.obj} 的三个组（{@code lockonBase}、{@code lockonHealthMask}、
- * {@code lockonHealth}），颜色来自 {@code setCol}。</p>
- *
- * <p>做法和刀光一样：<b>不额外画一层</b>，只把这三次调用的 {@link net.minecraft.client.renderer.RenderType}
- * 换掉，位姿、模型、组名、贴图、光照全用原版算好的那份，形状不会跑。</p>
- *
- * <p>它没有“主人”可查，判定只能落到本地玩家手上那把刀——也就是说，别人手上是纯银星时，
- * 你看到他锁定的圆环仍是原样（他那边看是星空）。这一点和刀的星空渲染一致。</p>
+ * <p>与刀光同样处理：不额外画一层，只换三次调用的 {@link net.minecraft.client.renderer.RenderType}，
+ * 位姿/模型/组名/贴图/光照都用原版算好的那份。它没有「主人」可查，判定只能落到本地玩家手上那把刀——
+ * 别人拿纯银星时，你看到他的圆环仍是原样（他那边看是星空）。</p>
  */
 @Mixin(LockonCircleRender.class)
 public abstract class LockonCircleRenderMixin {

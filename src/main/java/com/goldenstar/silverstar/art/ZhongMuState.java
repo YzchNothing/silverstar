@@ -6,16 +6,19 @@ import com.goldenstar.silverstar.entity.StarShotStats;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.server.ServerLifecycleHooks;
@@ -25,24 +28,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 「终幕·星河欲转千帆舞」的状态机：谁还活着、还差几刻、冷却到什么时候。
- *
- * <p>三段时序（都在服务端算，客户端只看包）：</p>
- * <ol>
- *   <li>{@link #DURATION_TICKS} = 60 秒：期间每 {@link #WAVE_INTERVAL} 刻在玩家周围落一波星陨；</li>
- *   <li>buff 是<b>无限时长</b>（duration = -1）、等级 3（amplifier = 2），共 16 个正面效果，
- *       不含隐身、发光、漂浮、缓降——那几个要么等于没放，要么纯粹碍事；</li>
- *   <li>期间每秒回 3 颗心（{@link #HEAL_PER_SECOND}）；</li>
- *   <li>受到伤害在最后一步乘 {@link #DAMAGE_TAKEN_MULTIPLIER}（0.85），即最终伤害 −15%。</li>
- * </ol>
- *
- * <p>时机一到、或玩家死掉，就把我们加上去的那 17 个 buff 逐个摘掉（只认「无限时长 + 3 级」这一种，
- * 免得把玩家自己喝的药水一起清掉），并把血钳回上限——{@code HEALTH_BOOST} 撤掉时上限会掉回来，
- * 不钳的话可能出现「血量 40 / 上限 20」。</p>
- *
- * <p>冷却记在<b>刀</b>身上：{@link #COOLDOWN_TICKS} = 666 秒，从施放那一刻算起，
- * 存在 ItemStack 的 NBT 里，所以换人、换世界都跟着这把刀走。
- * 换刀、换维度都不影响；重启服务器会丢（测试期够用）。</p>
+ * 「终幕·星河欲转千帆舞」状态机：谁还活着、还差几刻、冷却到何时。
+ * <p>时序（服务端算，客户端只看包）：{@link #DURATION_TICKS} = 60 秒，每 {@link #WAVE_INTERVAL} 刻
+ * 落一波星陨；buff 无限时长（duration = -1）、3 级（amplifier = 2），共 16 个正面效果，
+ * 不含隐身、发光、漂浮、缓降；每秒回 3 颗心；单次最终伤害钳到 {@link #DAMAGE_CAP}（6 点）；
+ * 受伤后 {@link #INVULNERABLE_TICKS}（15 刻）内一切伤害取消，只有 {@code genericKill} 放行。</p>
+ * <p>到点或死亡就摘掉我们加的 17 个 buff（只认「无限时长 + 3 级」，不误清玩家自己的药水），
+ * 并把血钳回上限，否则 {@code HEALTH_BOOST} 撤掉会出现「血量 40 / 上限 20」。</p>
+ * <p>冷却记在刀上（ItemStack NBT）：{@link #COOLDOWN_TICKS} = 666 秒，从施放起算，换人换世界都跟着刀；
+ * 换刀、换维度不影响，重启服务器会丢。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ZhongMuState {
@@ -63,8 +57,11 @@ public final class ZhongMuState {
     /** 每秒回血点数（3 颗心）。 */
     public static final float HEAL_PER_SECOND = 6.0F;
 
-    /** 最终伤害乘数：−15%。 */
-    public static final float DAMAGE_TAKEN_MULTIPLIER = 0.85F;
+    /** 单次受伤的最终伤害上限：6 点（3 颗心）。定死，与玩家最大生命无关。 */
+    public static final float DAMAGE_CAP = 6.0F;
+
+    /** 每次受伤后的无敌帧：15 刻。定死，不吃附魔也不吃配置。 */
+    public static final int INVULNERABLE_TICKS = 15;
 
     /** 解锁「终幕」需要的杀敌数。 */
     public static final int REQUIRED_KILLS = 30000;
@@ -98,10 +95,10 @@ public final class ZhongMuState {
     /** 还活着的玩家：UUID → 剩余刻数。 */
     private static final Map<UUID, Integer> REMAINING = new HashMap<>();
 
-    /**
-     * 冷却记在<b>刀</b>身上（ItemStack 的 NBT），不跟着玩家走：
-     * 换刀就换了另一份冷却，刀转到别人手里也是同一个冷却。
-     */
+    /** 无敌帧：UUID → 免疫到哪一刻（{@code level.getGameTime()} 比较）。 */
+    private static final Map<UUID, Long> IMMUNE_UNTIL = new HashMap<>();
+
+    /** 冷却标签：记在刀的 NBT 上，换刀即换另一份冷却，刀易主冷却照跟。 */
     private static final String TAG_READY_AT = "SilverStarZhongMuReady";
 
     private ZhongMuState() {
@@ -114,11 +111,8 @@ public final class ZhongMuState {
     }
 
     /**
-     * 这把刀的冷却还剩几刻（0 = 已就绪）。
-     *
-     * <p>记的是「可以再放的 gameTime」这个绝对值，而 gameTime 是每个世界自己的数。
-     * 所以刀被带到另一个世界（或换了存档）时，那个数可能大得离谱——这里加一道保护：
-     * 剩余量超过一整个冷却的直接当它已经好了，免得带着一把"永远在冷却"的刀。</p>
+     * 这把刀冷却还剩几刻（0 = 就绪）。记的是「可再放的 gameTime」绝对值，而 gameTime 各世界不同：
+     * 换世界后该数可能大得离谱，剩余超过一整个冷却就直接当好了，免得刀永远在冷却。
      */
     public static int cooldownTicks(ItemStack blade, long gameTime) {
         if (!blade.hasTag() || !blade.getTag().contains(TAG_READY_AT)) {
@@ -143,11 +137,7 @@ public final class ZhongMuState {
         return ticks <= 0 ? 0 : (ticks + 19) / 20;
     }
 
-    /**
-     * 把冷却清零（{@code /star endtime reset}）。
-     *
-     * <p>冷却就写在刀上，所以清掉标签就等于立刻能再放。</p>
-     */
+    /** 冷却清零（{@code /star endtime reset}）：冷却写在刀上，删掉标签即可立刻再放。 */
     public static void resetCooldown(ItemStack blade) {
         if (blade.hasTag()) {
             blade.getTag().remove(TAG_READY_AT);
@@ -168,8 +158,9 @@ public final class ZhongMuState {
         blade.getOrCreateTag().putLong(TAG_READY_AT, player.level().getGameTime() + COOLDOWN_TICKS);
     }
 
-    /** 结束一段终幕：摘 buff、钳血。冷却不动。 */
+    /** 结束一段终幕：摘 buff、钳血、清掉残余无敌帧。冷却不动。 */
     public static void stop(Player player) {
+        IMMUNE_UNTIL.remove(player.getUUID());
         if (REMAINING.remove(player.getUUID()) == null) {
             removeAura(player);
             clampHealth(player);
@@ -244,18 +235,42 @@ public final class ZhongMuState {
         }
     }
 
-    /** 受伤：最终伤害 −15%。放在 LOW 之后不影响别的减免，就是最后乘一下。 */
-    @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event) {
-        if (event.getEntity() instanceof Player player && isActive(player)) {
-            event.setAmount(event.getAmount() * DAMAGE_TAKEN_MULTIPLIER);
+    /**
+     * 无敌帧：受伤后 {@link #INVULNERABLE_TICKS} 刻内，除 {@code genericKill} 外一切伤害来源取消。
+     * <p>用事件层计时器而非 {@code invulnerableTime}：那个字段会被某些模组先清零再打（拔刀剑的黑刀），
+     * 拦不住。放 HIGHEST，别的监听者都还没跑。</p>
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onLivingAttack(LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isActive(player)) {
+            return;
+        }
+        if (event.getSource().is(DamageTypes.GENERIC_KILL)) {
+            return;
+        }
+        Long until = IMMUNE_UNTIL.get(player.getUUID());
+        if (until != null && player.level().getGameTime() < until) {
+            event.setCanceled(true);
         }
     }
 
     /**
-     * 上线清理：buff 是无限时长，会被写进玩家存档。如果这次登录时状态表里没有他
-     * （比如上次是崩服退出的），那身上残留的 3 级无限 buff 就是孤儿，得摘掉。
+     * 限伤 + 开无敌帧：最终伤害钳到 {@link #DAMAGE_CAP}，再记 {@link #INVULNERABLE_TICKS} 刻免疫。
+     * <p>{@link LivingDamageEvent} 在吸收盾吃完、马上扣血时，钳这里才是真实掉血；LOWEST 等别的减免算完。
+     * 钳完立刻上无敌，同 tick 后续伤害在 {@link #onLivingAttack} 被取消，故单次上限即单 tick 上限。</p>
      */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingDamage(LivingDamageEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isActive(player)) {
+            return;
+        }
+        if (event.getAmount() > DAMAGE_CAP) {
+            event.setAmount(DAMAGE_CAP);
+        }
+        IMMUNE_UNTIL.put(player.getUUID(), player.level().getGameTime() + INVULNERABLE_TICKS);
+    }
+
+    /** 登录清理：buff 无限时长会写进存档；状态表里没他（如崩服退出）时，残留的 3 级无限 buff 是孤儿，摘掉。 */
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && !isActive(player)) {

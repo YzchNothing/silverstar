@@ -19,7 +19,7 @@
   ],
   "name": "silverstar:golden_star",
   "properties": {
-    "attack_base": 70.0,
+    "attack_base": 52.0,
     "max_damage": 70,
     "slash_art": "silverstar:ember",
     "sword_type": [

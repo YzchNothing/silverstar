@@ -13,15 +13,10 @@ import net.minecraft.world.phys.Vec3;
 
 
 /**
- * 星弹炸开之后留下的那团东西（照秘法涡流的 {@code VanShFantasy} 搬，作者 Luoee 已授权）。
- *
- * <p>它不是弹体，是一个纯表现实体，寿命 55 刻：</p>
- * <ul>
- *   <li>0~5 刻淡入、5~45 刻常亮、45~55 刻淡出，到点自己删。</li>
- *   <li>视觉是一只发光的核心 + 两圈高速自转的立方体（见 {@code StarBurstRenderer}）。</li>
- *   <li><b>不结算任何伤害</b>：原作那套「10 格清场必杀」属于超模，没有搬；
- *       它以后是新刀常态 SA 的视觉表现，伤害那时再定。</li>
- * </ul>
+ * 星弹炸开后的「幻境」（照秘法涡流的 {@code VanShFantasy}，作者 Luoee 已授权）。
+ * <p>纯表现实体，寿命 55 刻：0~5 淡入、5~45 常亮、45~55 淡出，到点自删。
+ * 视觉是发光核心 + 两圈高速自转立方体（{@code StarBurstRenderer}）。不结算原作那套伤害
+ * ——「10 格清场必杀」属超模，没有搬；它以后是新刀常态 SA 的视觉表现，伤害那时再定。</p>
  */
 public class StarBurstEntity extends Entity {
 
@@ -41,13 +36,9 @@ public class StarBurstEntity extends Entity {
     private float eae;
     private Entity attacker;
 
-    /**
-     * 伤害口径，和弹幕一样在<b>出生那一刻</b>取定（见 {@link StarShotStats}）。
-     * 幻境每刻对范围内每个生物结算一次：{@code (玩家数值 + 拔刀剑数值 + 精炼数) * 0.9}。
-     *
-     * <p>这里用的是精炼数而不是杀敌数：杀敌数动辄上万，进公式就是每刻几万点，
-     * 幻境会变成「范围内没有东西能活着」，量级完全不可控。</p>
-     */
+    /** 伤害口径，出生那一刻取定（见 {@link StarShotStats}）：每刻对范围内每个生物结算一次
+     *  {@code (玩家数值 + 拔刀剑数值 + 精炼数) * 0.9}。用精炼数而非杀敌数：杀敌数动辄上万，
+     *  进公式就是每刻几万点，量级完全不可控。 */
     private float playerValue;
     private float bladeValue;
     private int refine;
@@ -55,9 +46,8 @@ public class StarBurstEntity extends Entity {
     public StarBurstEntity(EntityType<?> type, Level level) {
         super(type, level);
         this.noPhysics = true;
-        // 碰撞箱只有 0.01，而实际画出来是一个 16 格宽的球+两圈方块。
-        // 不关剔除的话，只要那个 0.01 的小盒子稍微离开视锥，整团东西就不画了
-        // （原作构造器里也是这么关的：Entity.noCulling = true）。
+        // 碰撞箱只有 0.01，画出来却是 16 格宽的球+两圈方块；不关剔除，小盒一离开视锥整团就不画
+        //（原作构造器也这么关：Entity.noCulling = true）。
         this.noCulling = true;
     }
 
@@ -124,13 +114,8 @@ public class StarBurstEntity extends Entity {
         }
     }
 
-    /**
-     * 每刻对范围内每个非施法者生物结算一次魔法伤害：
-     * {@code (玩家数值 + 拔刀剑数值 + 精炼数) * 0.9}。
-     *
-     * <p>先把目标的受击无敌帧清零，否则每刻一次的判定会被原版那 20 刻无敌帧吃掉，
-     * 55 刻里只剩两三次生效（原作也是这么做的，只是它打的是无限伤害）。</p>
-     */
+    /** 每刻对范围内每个非施法者生物结算一次魔法伤害：{@code (玩家数值 + 拔刀剑数值 + 精炼数) * 0.9}。
+     *  先清目标无敌帧，否则每刻一次的判定会被原版 20 刻无敌帧吃掉，55 刻里只剩两三次生效。 */
     private void hurtAround() {
         float amount = (this.playerValue + this.bladeValue + this.refine) * StarShotStats.FIELD_MULTIPLIER;
         if (amount <= 0.0F) {
@@ -139,6 +124,10 @@ public class StarBurstEntity extends Entity {
         for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class,
                 this.getBoundingBox().inflate(KILL_RANGE))) {
             if (victim == this.attacker || victim.isSpectator() || !victim.isAlive()) {
+                continue;
+            }
+            // 幻境只打「拔刀剑会打的生物」，和弹幕同一判据。
+            if (!StarTargetFilter.attackable(victim)) {
                 continue;
             }
             victim.invulnerableTime = 0;

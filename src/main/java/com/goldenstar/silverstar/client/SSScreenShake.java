@@ -22,9 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>抖动数据存在静态表里，由客户端每刻递减、每帧读出来加到镜头角度上。</p>
  *
- * <p><b>和原作唯一的差别</b>：原作的触发点在服务端分支里，数据写进的是<b>服务端</b>的这张表，
+ * <p><b>和原作唯一的差别</b>：原作在服务端分支里触发，数据写进的是<b>服务端</b>的这张表，
  * 只有单人（集成服务器和客户端同一个 Java 进程）才会真的抖，多人服务器上不会。
- * 我们改成由 {@link com.goldenstar.silverstar.network.ShakePacket} 把参数发到客户端再调这里，
+ * 现在改由 {@link com.goldenstar.silverstar.network.ShakePacket} 把参数发到客户端再调这里，
  * 这样单人和多人都会抖。抖动的公式一个字没改。</p>
  */
 public final class SSScreenShake {
@@ -46,8 +46,8 @@ public final class SSScreenShake {
             return;
         }
         // 时长换算成墙钟毫秒并封顶 30 秒：抖动的生死只认这个时间戳。
-        // 以前靠「每刻 duration--」推进，只要刻没跑（暂停、切存档的空档、掉帧卡住的主线程），
-        // 那条记录就永远减不到 0——「震动一直存在」就是这么来的。
+        // 以前靠「每刻 duration--」，只要刻没跑（暂停、切存档的空档、主线程卡住），那条记录就永远减不到 0
+        // ——「震动一直存在」就是这么来的。
         long now = Util.getMillis();
         long millis = Math.min(duration, MAX_TICKS) * 50L;
         intensity = Math.max(0.1F, Math.min(10.0F, intensity));
@@ -177,8 +177,8 @@ public final class SSScreenShake {
                 return;
             }
             Minecraft mc = Minecraft.getInstance();
-            // 不在世界里（标题界面、存档切换的空档）就整张表清空：这张表是按 UUID 记的，
-            // 同一个玩家从旧存档换到新存档 UUID 不变，留下来的那条会接着抖——「跨存档抖动」就是这么来的。
+            // 不在世界里（标题界面、存档切换的空档）就整张表清空：这张表按 UUID 记，
+            // 同一个玩家从旧存档换到新存档 UUID 不变，留下的那条会接着抖——「跨存档抖动」就是这么来的。
             if (mc.player == null || mc.level == null) {
                 ACTIVE.clear();
                 return;

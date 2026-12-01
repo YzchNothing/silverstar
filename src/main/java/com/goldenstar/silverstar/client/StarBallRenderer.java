@@ -18,14 +18,14 @@ import java.util.List;
 /**
  * 星弹的渲染：一颗线框二十面体 + 一条拖尾带子 + 一条拖尾锥。
  *
- * <p>这一份照秘法涡流的 {@code VanShAttackEntityRenderer} 搬（作者 Luoee 已授权），
- * 结构与常量都按原作：三层二十面体（尺寸 0.5/0.6/0.7，转速 5/10/15 度每刻，透明度 1.0/0.7/0.4，
- * 星云紫在三个顶点色之间循环），外层再挂两条加色带子和一个加色锥。</p>
+ * <p>照秘法涡流的 {@code VanShAttackEntityRenderer} 搬（作者 Luoee 已授权），结构与常量都按原作：
+ * 三层二十面体（尺寸 0.5/0.6/0.7，转速 5/10/15 度每刻，透明度 1.0/0.7/0.4，星云紫在三个顶点色之间循环），
+ * 外层再挂两条加色带子和一个加色锥。</p>
  *
  * <p>几个容易搬错的地方：</p>
  * <ul>
  *   <li>轨迹点是世界坐标，渲染前要全部减去「头」的位置换到实体局部，否则带子会跟着实体漂。</li>
- *   <li>带子每组画两遍（{@code perpSets} 两条正交垂线），只用一条会看到纸片。</li>
+ *   <li>带子每组画两遍（{@code perpSets} 两条正交垂线），只画一条会看到纸片。</li>
  *   <li>消散阶段（{@code isDying}）颜色直接黑掉，只留越来越短、越来越淡的尾巴。</li>
  * </ul>
  */
@@ -68,7 +68,7 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
             new Vec3(-PHI, 0.0D, 1.0D),
     };
 
-    /** 棱：顶点下标对。原作就是这 27 条，方向无所谓，画线不关心顺序。 */
+    /** 棱：顶点下标对。原作就是这 27 条，画线不关心顺序。 */
     private static final int[][] EDGES = {
             {0, 10}, {0, 11}, {2, 3}, {2, 4}, {2, 6}, {2, 10}, {2, 11},
             {1, 5}, {1, 7}, {1, 8}, {1, 9}, {3, 4}, {3, 6}, {3, 8}, {3, 9},
@@ -92,8 +92,8 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
                        PoseStack poseStack, MultiBufferSource buffers, int light) {
         float time = entity.tickCount + partialTick;
 
-        // 拖尾只在飞行时画。炸开之后位置冻结、轨迹点还在，继续画就会拖出一条
-        // 停在原地的黑带子（半透明混合下纯黑是可见的），所以消散阶段整条不画。
+        // 拖尾只在飞行时画。炸开后位置冻结、轨迹点还在，继续画就会拖出一条停在原地的黑带子
+        // （半透明混合下纯黑是可见的），所以消散阶段整条不画。
         if (!entity.isDying()) {
             renderTrail(entity, time, poseStack, buffers);
         }
@@ -121,11 +121,11 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
         super.render(entity, yaw, partialTick, poseStack, buffers, light);
     }
 
-    /** 一层线框：外三层各绕不同的组合轴旋转，越外层转得越快、越透明、越大。 */
+    /** 一层线框：三层各绕不同的组合轴旋转，越外层转得越快、越透明、越大。 */
     private void renderIcosahedronLayer(PoseStack poseStack, MultiBufferSource buffers, int layer, float time) {
         float speed = BASE_ROTATION_SPEED + layer * ROTATION_SPEED_INCREMENT;
         poseStack.pushPose();
-        // 层与层之间是嵌套的，缺一层 pop 后面所有层都会跟着这层的旋转跑。
+        // 层与层之间是嵌套的，缺一层 pop，后面所有层都会跟着这层的旋转跑。
         try {
             switch (layer % 3) {
                 case 0 -> {
@@ -205,7 +205,7 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
             return;
         }
 
-        // 第一个点丢掉（刚出生时和第二个点几乎重合，会拉出难看的长三角）。
+        // 丢掉第一个点：刚出生时与第二个点几乎重合，会拉出难看的长三角。
         List<Vec3> trimmed = new ArrayList<>(points.size() - 1);
         for (int i = 1; i < points.size(); i++) {
             trimmed.add(points.get(i));
@@ -249,7 +249,7 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
         int segments = points.size() - 1;
         int subdivisions = 5;
 
-        // 逐段细分，段与段之间共享采样点，缝就看不出来了。
+        // 逐段细分，段与段之间共享采样点，接缝就看不出来。
         for (int seg = 0; seg < segments; seg++) {
             Vec3 a = points.get(seg);
             Vec3 b = points.get(seg + 1);
@@ -283,7 +283,7 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
         }
     }
 
-    /** 拖尾锥：一颗尖头锥体，罩住轨迹末端，让「头部」看起来在发光。 */
+    /** 拖尾锥：一个尖头锥体罩住轨迹末端，让「头部」看起来在发光。 */
     private void renderTrailCone(List<Vec3> points, float time, boolean glow, int light,
                                  PoseStack poseStack, MultiBufferSource buffers) {
         if (points.size() < 2) {
@@ -324,7 +324,7 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
         org.joml.Matrix4f pose = poseStack.last().pose();
         org.joml.Matrix3f normal = poseStack.last().normal();
 
-        // 锥底一圈的采样点，锥尖单独一个顶点。
+        // 锥底一圈采样点，锥尖单独一个顶点。
         Vec3[] ring = new Vec3[sides];
         for (int i = 0; i < sides; i++) {
             double angle = i * 2.0D * Math.PI / sides;
@@ -347,9 +347,9 @@ public class StarBallRenderer extends EntityRenderer<StarBallEntity> {
     /**
      * 流动色：沿轨迹把紫梦渐变推着走。
      *
-     * @param t       轨迹进度 0（尾）..1（头）
-     * @param time    世界时间（刻 + 插值）
-     * @param dying   消散阶段整条黑掉，只留形状
+     * @param t     轨迹进度 0（尾）..1（头）
+     * @param time  世界时间（刻 + 插值）
+     * @param dying 消散阶段整条黑掉，只留形状
      */
     private static float[] flowingColor(float t, float time, boolean dying) {
         if (dying) {

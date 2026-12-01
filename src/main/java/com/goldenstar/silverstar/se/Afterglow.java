@@ -18,24 +18,12 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 特殊效果「余温」。
+ * 特殊效果「余温」，需求等级 1（几乎无门槛）。
  *
- * <p>核心是<b>我们自己记的一个印记</b>，不借用「燃烧」状态。</p>
- *
- * <p>为什么不用 {@code isOnFire()}：整合包里大量怪物带火焰免疫（烈焰人、恶魂、各种模组怪），
- * 对它们点火点不着，{@code isOnFire()} 永远是 false —— 那这个 SE 就等于不存在。
- * 余烬的伤害当初特意改成龙息伤害，也是同一个原因：火焰伤害在整合包里不可靠。</p>
- *
- * <p>所以改成：</p>
- * <ol>
- *   <li>命中时给目标盖一枚「余温」印记，持续 {@value #MARK_SECONDS} 秒（写进 persistentData，服务端自己记）。</li>
- *   <li>已经有印记的目标再挨打：追加攻击力 35% 的伤害，并把印记<b>刷新</b>回满时长 —— 连续挥砍就一直烫着。</li>
- *   <li>带着印记被打死：自己回 3% 最大生命，4 格内其他敌对目标补上印记。</li>
- * </ol>
- *
- * <p>印记的可见反馈是少量火星粒子，不依赖目标能不能着火。</p>
- *
- * <p>需求等级 1（跟着刀走，几乎等于没有门槛）。</p>
+ * <p>不用 {@code isOnFire()}：整合包大量怪物火焰免疫（烈焰人、恶魂、模组怪），点不着，{@code isOnFire()}
+ * 永远 false，SE 等于不存在；余烬改龙息伤害也是同理。改为在目标 persistentData 写「余温」印记：
+ * 命中盖印并持续 {@value #MARK_SECONDS} 秒；已有印记的目标再挨打追加攻击力 35% 并刷新满时长；
+ * 带印记目标被打死时击杀者回 30% 最大生命、4 格内其他敌对目标补印。可见反馈只有少量火星粒子。
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID)
 public class Afterglow extends SpecialEffect {
@@ -61,14 +49,14 @@ public class Afterglow extends SpecialEffect {
         super(TOOLTIP_REQUEST_LEVEL);
     }
 
-    /** 命中：先看有没有印记，有就多打一笔并刷新，没有就盖一枚。 */
+    /** 命中：有印记就追加一笔并刷新，没有就盖一枚。 */
     @SubscribeEvent
     public static void onLivingDamage(LivingDamageEvent event) {
         LivingEntity target = event.getEntity();
         if (target.level().isClientSide()) {
             return;
         }
-        // 只认近战劈砍，避开余烬那种自己追加的龙息/魔法收尾再触发一次。
+        // 只认近战劈砍，避开余烬那种追加的龙息/魔法收尾再触发。
         if (!event.getSource().is(DamageTypes.PLAYER_ATTACK)) {
             return;
         }
@@ -94,7 +82,7 @@ public class Afterglow extends SpecialEffect {
         data.putLong(MARK_KEY, now + MARK_SECONDS * 20L);
     }
 
-    /** 击杀：带印记的目标死了，余温不能白留 —— 回一点血，并把印记递给旁边的人。 */
+    /** 击杀带印记目标：击杀者回血，并把印记递给周围目标。 */
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         LivingEntity dead = event.getEntity();
@@ -128,7 +116,7 @@ public class Afterglow extends SpecialEffect {
         }
     }
 
-    /** 火星粒子：印记的唯一可见反馈，和目标能不能着火无关。 */
+    /** 火星粒子：印记唯一可见反馈，与目标能否着火无关。 */
     private static void spawnSparks(LivingEntity target, int count) {
         if (!(target.level() instanceof ServerLevel level)) {
             return;

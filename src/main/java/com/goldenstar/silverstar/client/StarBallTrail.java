@@ -13,16 +13,11 @@ import java.util.List;
 /**
  * 拖尾的几何数学：把一串中心点变成两条能画出「带子」的边。
  *
- * <p>这一份是从秘法涡流的 {@code Help.TrailHelp} 搬过来的（作者 Luoee 已授权），
- * 方法一一对应，只是去掉了我们用不到的那几个重载。要点：</p>
- * <ul>
- *   <li>{@link #smoothDirections}：每个点的方向取「前一段 + 后一段」再归一化，
- *       相当于一次顺滑，避免折线拐角处出现亮斑。</li>
- *   <li>{@link #perpendicularSets}：给每个方向找两两正交的垂线组，
- *       渲染时每条垂线画一片，两片错开就成了立体的带子。</li>
- *   <li>{@link #trailWidth}：尾部（{@code t} 接近 1）用 smoothstep 收窄到几乎为零，
- *       头粗尾细，看起来才像被甩出来的。</li>
- * </ul>
+ * <p>从秘法涡流的 {@code Help.TrailHelp} 搬来（作者 Luoee 已授权），方法一一对应，只去掉用不到的
+ * 那几个重载。要点：{@link #smoothDirections} 的方向取「前一段 + 后一段」再归一化，相当于一次顺滑，
+ * 避免折线拐角处出现亮斑；{@link #perpendicularSets} 给每个方向找两两正交的垂线组，渲染时每条垂线
+ * 画一片，两片错开成带子；{@link #trailWidth} 尾部（{@code t} 接近 1）用 smoothstep 收窄到几乎为零，
+ * 头粗尾细才像被甩出来的。</p>
  */
 public final class StarBallTrail {
 

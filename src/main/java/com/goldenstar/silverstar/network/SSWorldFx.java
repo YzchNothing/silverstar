@@ -4,13 +4,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 世界级特效的入口（服务端调用，自动发到附近的客户端）。
- *
- * <p>参数来自秘法涡流 {@code SkyRipperArrow.spawnDeadEffect()}：
- * 震动 = {@code shakeInRadius(pos, 60.0, 5.0f, 60, RANDOM)} —— 半径 60、强度 5、类型 RANDOM。
- * 黑屏 = {@code black_world} 全屏着色器，1 秒。</p>
- *
- * <p><b>时长也是原作值</b>：震屏 60 刻（3 秒），黑屏 1 秒。</p>
+ * 世界级特效入口（服务端调用，自动发给附近客户端）。参数取自秘法涡流 {@code SkyRipperArrow.spawnDeadEffect()}：
+ * 震动 {@code shakeInRadius(pos, 60.0, 5.0f, 60, RANDOM)}，黑屏 {@code black_world} 全屏着色器 1 秒；
+ * 时长用原作值：震屏 60 刻（3 秒）、黑屏 1 秒。
  */
 public final class SSWorldFx {
 

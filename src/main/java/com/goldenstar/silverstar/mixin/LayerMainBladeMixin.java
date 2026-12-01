@@ -19,21 +19,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 待命刀的取舍：正式主刀不挂在身上，测试刀照常按 {@code carry_type} 挂。
  *
- * <p>拔刀剑会给背包里的刀额外画一层“待命”模型：不在主手时，刀挂在角色的腰后。
- * 这一层走的是 {@code LayerMainBlade.renderStandbyBlade}，和手持时画的完全不是一条路。</p>
+ * <p>拔刀剑会给背包里的刀多画一层「待命」模型（不在主手时挂在腰后），走 {@code LayerMainBlade.renderStandbyBlade}，
+ * 与手持绘制不是一条路：纯银星/金色星整层掐掉（存在感交给左臂星空壳 {@code StarArmLayer}）；测试刀/mask 模式的刀照常挂出，
+ * 并置 {@link StarOverlay#STANDBY} 保持原版材质（否则待命模型又被星空整层替换、看不清刀形）；
+ * {@code blade_mode = group} 的刀（阿努比斯）不掐也不置 STANDBY，因为它的刀身是「原版整组打底 + 叠一层云」，背着时同样上星空。</p>
  *
- * <ul>
- *   <li><b>纯银星 / 金色星</b>（以后还有最终形态）：整层掐掉，它们的存在感交给左臂的星空壳
- *       ——{@code StarArmLayer}，所以身上不该再挂一把刀；</li>
- *   <li><b>测试刀 / mask 模式的刀</b>：不掐，正常按 {@code carry_type} 挂出来，用来对模型、贴图、收刀姿态。
- *       挂出来这一段会把 {@link StarOverlay#STANDBY} 置上，让刀身保持原版材质
- *       （否则待命模型又被星空整层替换，等于还是看不清刀形）；</li>
- *   <li><b>blade_mode = group 的刀（阿努比斯）</b>：不掐，也<b>不</b>置 STANDBY——它的刀身是
- *       「原版整组打底 + 叠一层云」，底下的刀形永远看得见，所以背在背后时同样上星空。</li>
- * </ul>
- *
- * <p>注意 handler 是实例方法：被注入的 {@code renderStandbyBlade} 是实例方法，
- * 写成 static 会在启动时报 “static modifier of handler method does not match target”。</p>
+ * <p>handler 必须是实例方法：目标 {@code renderStandbyBlade} 是实例方法，static 会报
+ * 「static modifier of handler method does not match target」。</p>
  */
 @Mixin(LayerMainBlade.class)
 public class LayerMainBladeMixin {
@@ -45,9 +37,8 @@ public class LayerMainBladeMixin {
             ci.cancel();
             return;
         }
-        // 有 star_render 的刀挂在腰后时默认还是用原版材质——否则待命模型看不清刀形。
-        // 例外是 blade_mode = group 的刀（阿努比斯）：它的刀身只用「整组叠一层云」的画法，
-        // 原版材质本来就完整保留在下面，不存在"被星空整层替换"的问题，所以背在背后也上星空。
+        // 有 star_render 的刀挂在腰后默认用原版材质，免得待命模型看不清刀形；例外是 blade_mode = group 的刀（阿努比斯）：
+        // 它的刀身只用「整组叠一层云」的画法，原版材质本就完整保留在下面，所以背在背后也上星空。
         StarRender palette = StarRender.of(stack);
         StarOverlay.STANDBY.set(palette != null && !palette.bladeGroupMode());
     }

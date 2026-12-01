@@ -34,20 +34,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 星弹：按 {@code [ALT] + [左键]} 打出去的那颗球。
- *
- * <p>来源是秘法涡流的 {@code VanShAttackEntity}（作者 Luoee 已授权，见 mods.toml 署名）。
- * 那边是「元式」武器的远程技能：瞬移到眼前、4 格/刻直线飞行、命中必杀、命中后原地炸开。
- * 这里只搬弹体本身与它的拖尾表现，伤害与速度做成构造参数，方便挂到我们自己的刀上。</p>
- *
- * <p><b>几个必须保持的细节</b>：</p>
- * <ul>
- *   <li>轨迹点只在<b>客户端</b>记录（20 个），服务端不记；渲染直接用这份列表。</li>
- *   <li>速度不是直接给的，每刻把速度重设成「方向 × 2.6」——所谓 4.0 只是初速，
- *       真正巡航速度是 2.6 格/刻。原版就是这么写的，改快了会穿过实体的判定。</li>
- *   <li>命中后不立刻删：进入 40 刻的「消散」阶段，位置冻结、速度清零，
- *       客户端每刻裁掉尾部轨迹点（{@code (1 - 进度) * 20}），于是尾巴像被吸回去。</li>
- * </ul>
+ * 星弹：{@code [ALT] + [左键]} 打出的球。
+ * <p>弹体取自秘法涡流 {@code VanShAttackEntity}（作者 Luoee，授权见 mods.toml）；那边是瞬移、4 格/刻直线、
+ * 命中必杀、原地炸开，这里只搬弹体与拖尾，伤害与速度改为构造参数。</p>
+ * <p>必须保持：轨迹点只在客户端记 20 个；速度每刻重设为「方向 × 2.6」，4.0 只是初速，真巡航 2.6 格/刻，
+ * 改快了会穿过实体判定；命中后进入 40 刻消散，位置冻结、速度清零，客户端每刻裁掉
+ * {@code (1-进度)*20} 个尾部点。</p>
  */
 public class StarBallEntity extends Projectile {
 
@@ -84,13 +76,8 @@ public class StarBallEntity extends Projectile {
     /** 目标死了之后还能继续飞多少刻（3 秒）。 */
     private static final int LOST_FLY_TICKS = 60;
 
-    /**
-     * 全程没有目标时能飞多少刻（2.5 秒）。
-     *
-     * <p>本来是 10 秒，但巡航 2.6 格/刻 = 52 格/秒，10 秒要飞 520 格；
-     * 而弹体只同步到 128 格内，玩家两秒多就看不见它了，「10 秒后爆炸」等于炸在视野外。
-     * 缩到 2.5 秒 ≈ 130 格，爆点正好压在同步范围的边缘，看得见。</p>
-     */
+    /** 全程无目标能飞 50 刻（2.5 秒）。原为 10 秒，但 2.6 格/刻 = 52 格/秒、10 秒要飞 520 格，
+     *  而弹体只同步 128 格；2.5 秒 ≈ 130 格正好压在同步边缘。 */
     private static final int FREE_FLY_TICKS = 50;
 
     /** 无锁定时飞这么远就自己炸（格）：2.6 格/刻大约 15 刻。 */
@@ -134,15 +121,7 @@ public class StarBallEntity extends Projectile {
         this.refreshDimensions();
     }
 
-    /**
-     * 从射手眼前发一颗。
-     *
-     * @param level   所在世界
-     * @param shooter 射手
-     * @param stack   手里那把刀：伤害口径从它身上取（玩家数值 / 拔刀剑数值 / 精炼数）
-     * @param damage  保留参数（现在伤害由 {@link StarShotStats} 算，不再吃这个值）
-     * @param speed   初速（格/刻）
-     */
+    /** 从射手眼前发一颗。伤害口径由 {@link StarShotStats} 从刀上取，{@code damage} 已不再使用。 */
     public StarBallEntity(Level level, LivingEntity shooter, ItemStack stack, double damage, double speed) {
         this(SSEntities.STAR_BALL.get(), level);
         this.setOwner(shooter);
@@ -298,11 +277,9 @@ public class StarBallEntity extends Projectile {
     }
 
     /**
-     * 发射瞬间决定咬谁：<b>手动锁定优先</b>，其次才是 10 格内自动挑一个。
-     *
-     * <p>手动锁定来自拔刀剑自己的锁敌（按住潜行选中目标，存进刀状态里），
-     * 不受 10 格限制；但它只在<b>发射这一瞬</b>读一次——之后目标 id 就记在弹幕身上，
-     * 玩家松手或换刀都不会让这颗弹幕丢掉目标。</p>
+     * 发射瞬间决定咬谁：手动锁定优先，其次 10 格内自动挑一个。
+     * <p>手动锁定来自拔刀剑的锁敌（潜行选中，存刀状态里），不受 10 格限制，只在发射这一瞬读一次；
+     * 之后 id 记在弹幕身上，松手或换刀都不丢目标。</p>
      */
     private void lockTarget(LivingEntity shooter) {
         LivingEntity manual = manualTarget(shooter);
@@ -317,6 +294,10 @@ public class StarBallEntity extends Projectile {
         AABB box = shooter.getBoundingBox().inflate(HOMING_RANGE);
         for (LivingEntity candidate : shooter.level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (candidate == shooter || !candidate.isAlive() || candidate.isSpectator()) {
+                continue;
+            }
+            // 只锁「拔刀剑会打的生物」：PVP 关掉时不锁玩家，友好生物关掉时不锁动物村民。
+            if (!StarTargetFilter.attackable(candidate)) {
                 continue;
             }
             double distSqr = candidate.distanceToSqr(shooter.getX(), shooter.getY(), shooter.getZ());
@@ -336,8 +317,8 @@ public class StarBallEntity extends Projectile {
             return null;
         }
         ISlashBladeState state = stack.getCapability(ItemSlashBlade.BLADESTATE).orElse(null);
-        // 注意：不能写成 .map(state -> state.getTargetEntity(...))——没锁定目标时它返回 null，
-        // LazyOptional.map 内部是 Optional.of(...)，会直接 NPE（17:19 那次崩溃就是踩在这里）。
+        // 不能写成 .map(state -> state.getTargetEntity(...))：没锁定目标时它返回 null，
+        // LazyOptional.map 内部是 Optional.of(...)，会直接 NPE（17:19 崩溃踩在这里）。
         Entity locked = state == null ? null : state.getTargetEntity(shooter.level());
         if (locked instanceof LivingEntity target && target != shooter
                 && target.isAlive() && !target.isSpectator() && !target.isRemoved()) {
@@ -359,13 +340,8 @@ public class StarBallEntity extends Projectile {
         return living;
     }
 
-    /**
-     * 目标中途没了：方向就地冻住，速度回到巡航速度，之后不再转向也不再穿墙。
-     *
-     * <p>方向不主动改——{@code getDeltaMovement()} 原封不动留着，这一 tick 之后
-     * 就是一条直线。是否撞墙交给 {@code passBlocks}：这里一置 {@code targetLost}，
-     * 下一 tick 的 {@link #tick()} 就会恢复方块碰撞（在方块里的会当场撞爆）。</p>
-     */
+    /** 目标中途没了：方向就地冻住，速度回巡航，不再转向/穿墙。{@code getDeltaMovement()} 原封不动，
+     *  之后就是直线；置 {@code targetLost} 后下一 tick 恢复方块碰撞（在方块里会当场撞爆）。 */
     private void onTargetLost() {
         if (this.targetLost) {
             return;
@@ -376,13 +352,9 @@ public class StarBallEntity extends Projectile {
         this.speedLimit = CRUISE_SPEED;
     }
 
-    /**
-     * 每刻把速度方向朝目标掰最多 {@link #MAX_TURN_DEGREES} 度，并按拐弯幅度调速度上限。
-     *
-     * <p>前 {@link #STRAIGHT_TICKS} 刻按准星方向直飞，让上挑那一刀的方向感还在；
-     * 之后才开始拐。转向用「当前方向 × 期望方向」得到的轴做旋转，方向会一直保持单位长度，
-     * 速度大小交给 {@link #tick()} 里那段按 {@code speedLimit} 的钳制统一处理。</p>
-     */
+    /** 每刻把方向朝目标掰最多 {@link #MAX_TURN_DEGREES} 度，并按拐弯幅度调速度上限。
+     *  前 {@link #STRAIGHT_TICKS} 刻按准星直飞；转向用「当前 × 期望」的轴旋转，方向保持单位长，
+     *  大小交给 {@link #tick()} 里按 {@code speedLimit} 的钳制统一处理。 */
     private void steerTowardsTarget() {
         if (this.homingTargetId < 0 || this.targetLost || this.lifeTicks < STRAIGHT_TICKS) {
             return;
@@ -465,11 +437,7 @@ public class StarBallEntity extends Projectile {
         }
     }
 
-    /**
-     * 命中判定。
-     *
-     * @param passBlocks 为真时跳过方块碰撞（锁定目标期间可以穿墙），实体命中照判。
-     */
+    /** 命中判定；{@code passBlocks} 为真时跳过方块碰撞（锁定期间可穿墙），实体命中照判。 */
     private void checkCollisions(boolean passBlocks) {
         Vec3 from = this.position();
         Vec3 to = from.add(this.getDeltaMovement());
@@ -494,7 +462,8 @@ public class StarBallEntity extends Projectile {
 
     @Override
     protected boolean canHitEntity(Entity target) {
-        return target != this.getOwner() && target instanceof LivingEntity && !target.isSpectator();
+        return target != this.getOwner() && target instanceof LivingEntity living
+                && !target.isSpectator() && StarTargetFilter.attackable(living);
     }
 
     @Override
@@ -524,25 +493,20 @@ public class StarBallEntity extends Projectile {
         this.detonate();
     }
 
-    /**
-     * 炸开的一瞬间：声音 + 生成那团「幻境」（{@link StarBurstEntity}）。
-     *
-     * <p>幻境实体自己管后续 55 刻的表现与范围判定，弹体这边只负责把它放出来。</p>
-     */
+    /** 命中：放音效 + 生成 {@link StarBurstEntity}，弹体自毁。55 刻表现由幻境自己负责。 */
     private void detonate() {
         if (!(this.level() instanceof ServerLevel server)) {
             return;
         }
-        // 命中/炸开音效照抄原作：音量 20（就是他们那个“炸耳朵”的设定）、音高 1.0±0.15。
+        // 音源在爆炸点。音量兼作可听距离，约 音量×16 格；20 时无方位感，1.8 ≈ 29 格。
         server.playSound(null, this.getX(), this.getY(), this.getZ(),
                 com.goldenstar.silverstar.registry.SSSounds.STAR_SHOT_HIT.get(),
-                SoundSource.WEATHER, 20.0F, 0.85F + server.random.nextFloat() * 0.3F);
+                SoundSource.WEATHER, 1.8F, 0.85F + server.random.nextFloat() * 0.3F);
 
         StarBurstEntity burst = new StarBurstEntity(server, this.getOwner(),
                 this.playerValue, this.bladeValue, this.refine);
         burst.moveTo(this.getX(), this.getY(), this.getZ());
         server.addFreshEntity(burst);
-        // 炸开即消失：不留 40 刻的收缩动画，否则幻境已经铺开、中间那颗球还挂着。
         this.discard();
     }
 

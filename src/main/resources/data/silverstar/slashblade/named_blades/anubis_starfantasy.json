@@ -7,7 +7,7 @@
   ],
   "name": "silverstar:anubis_starfantasy",
   "properties": {
-    "attack_base": 97.0,
+    "attack_base": 72.0,
     "max_damage": 156,
     "slash_art": "silverstar:yi_nian_zhong_yan",
     "sword_type": [
@@ -15,7 +15,8 @@
     ],
     "special_effects": [
       "silverstar:phantom_storm_finale",
-      "silverstar:setsuna_verdict"
+      "silverstar:setsuna_verdict",
+      "silverstar:song_of_the_dead"
     ]
   },
   "render": {

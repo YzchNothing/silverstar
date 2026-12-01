@@ -8,12 +8,12 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * 把「天堂陨落」塞进拔刀剑的人体动作表。
  *
- * <p>拔刀剑的做法是：注册表里的连段状态只带一个<b>帧区间</b>，具体播哪段人体动作写在
- * {@link PlayerAnimationOverrider} 这张表里（键 = 连段状态 id，值 = VMD 文件 + 起止帧）。
- * 表是写死的白名单，不在表里的状态人体就不会动——我们的状态之前就没在表里。</p>
+ * <p>拔刀剑的连段状态只带一个<b>帧区间</b>，具体播哪段人体动作写在 {@link PlayerAnimationOverrider}
+ * 这张表里（键 = 连段状态 id，值 = VMD 文件 + 起止帧）。表是写死的白名单，不在表里的状态人体就不会动——
+ * 我们的状态之前就没在表里。</p>
  *
- * <p>这张表是 public 的可变 Map，SJAP 自己也是靠 put 扩展，所以这条路是官方支持的用法。
- * 本类一被加载就会碰到 playerAnimator 的类型，只能由 {@link PlayerAnimCompat} 在确认装了前置之后才调。</p>
+ * <p>这张表是 public 的可变 Map，SJAP 自己也是靠 put 扩展，所以是官方支持的用法。本类一被加载就会碰到
+ * playerAnimator 的类型，只能由 {@link PlayerAnimCompat} 在确认装了前置之后才调。</p>
  */
 final class PlayerAnimRegister {
     /** 拔刀剑给玩家模型用的动作文件（和给刀用的 combostate/*.vmd 不是同一份）。 */

@@ -16,17 +16,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 次元斩的配色。
+ * 次元斩配色。原版渲染器画三段：内部球（缩放 0.95）与 15 倍大的扁平光晕走
+ * {@code renderOverridedReverseLuminous}（反色压黑），绕球转的五道风纹走 {@code renderOverridedColorWrite}。
  *
- * <p>原版这个渲染器一共画三段：</p>
- * <ol>
- *   <li>里面那颗球（缩放 0.95），走 {@code renderOverridedReverseLuminous}——这条路会反色，球才变黑；</li>
- *   <li>外面套的一圈 15 倍大的扁平光晕，同样走反色那条；</li>
- *   <li>绕着球转的五道风纹，循环五次，走 {@code renderOverridedColorWrite}。</li>
- * </ol>
- *
- * <p>球和光晕都保持原版——那两颗本来是“空间被切开的洞”，靠反色压黑才成立，套星空会变成一颗发光实心球，
- * 语义就变了。我们只把五道风纹换成星空那一路（开光影时整层交回原版）。</p>
+ * <p>球与光晕保持原版——它们是「空间被切开的洞」，套星空会变成发光实心球、语义就变了；
+ * 只把五道风纹换成星空那一路（开光影时整层交回原版）。</p>
  */
 @Mixin(JudgementCutRenderer.class)
 public abstract class JudgementCutRendererMixin {
@@ -41,10 +35,7 @@ public abstract class JudgementCutRendererMixin {
     private static final String SET_COL_COLOR = SSDescriptors.SET_COL_COLOR;
 
     /**
-     * 五道风纹的颜色。
-     *
-     * <p>原版每画一道就先设一次颜色（颜色对象里带着这一道的 alpha）。这里把值留一份给星空那路当 tint，
-     * 颜色本身照原样设下去——染色归原版，我们不插手。</p>
+     * 五道风纹的颜色：把值留一份给星空那路当 tint，颜色本身照原样设下去——染色归原版，我们不插手。
      */
     @Redirect(method = RENDER_IMPL, at = @At(value = "INVOKE", target = SET_COL_COLOR))
     private void silverstar$setWindCol(java.awt.Color colour) {

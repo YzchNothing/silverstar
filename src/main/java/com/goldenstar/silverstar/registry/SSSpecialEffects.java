@@ -6,17 +6,15 @@ import com.goldenstar.silverstar.se.GoldShards;
 import com.goldenstar.silverstar.se.OneLeft;
 import com.goldenstar.silverstar.se.PhantomStormFinale;
 import com.goldenstar.silverstar.se.SetsunaVerdict;
+import com.goldenstar.silverstar.se.SongOfTheDead;
 import com.goldenstar.silverstar.se.StarEclipse;
 import mods.flammpfeil.slashblade.registry.specialeffects.SpecialEffect;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * 特殊效果（SE）。
- *
- * <p>注册名就是刀的数据文件 {@code special_effects} 里要写的名字，三者必须一致：
- * 这里的 {@code "one_left"}、刀 JSON 里的 {@code "silverstar:one_left"}、
- * 以及语言文件里的 {@code se.silverstar.one_left}。</p>
+ * 特殊效果（SE）注册表：注册名就是刀数据文件 {@code special_effects} 里的名字，三处必须一致——
+ * 这里的 {@code "one_left"}、刀 JSON 的 {@code "silverstar:one_left"}、语言文件的 {@code se.silverstar.one_left}。
  */
 public final class SSSpecialEffects {
     public static final DeferredRegister<SpecialEffect> SPECIAL_EFFECT =
@@ -30,7 +28,7 @@ public final class SSSpecialEffects {
     public static final RegistryObject<SpecialEffect> STAR_ECLIPSE =
             SPECIAL_EFFECT.register("star_eclipse", StarEclipse::new);
 
-    /** 余温：只认「身上还在烧」的目标，追加伤害并续火；烧死时回血、把火递给周围的人。 */
+    /** 余温：命中盖「余温」印记，带印记目标追加伤害并刷新；印记目标被打死时回血、把印记递给周围。 */
     public static final RegistryObject<SpecialEffect> AFTERGLOW =
             SPECIAL_EFFECT.register("afterglow", Afterglow::new);
 
@@ -45,6 +43,10 @@ public final class SSSpecialEffects {
     /** 刹那裁定：每一刀附加 75% 的星辰伤害，挨到的人减帧（每 3 刻只动 1 刻）。 */
     public static final RegistryObject<SpecialEffect> SETSUNA_VERDICT =
             SPECIAL_EFFECT.register("setsuna_verdict", SetsunaVerdict::new);
+
+    /** 亡者之歌：只搬唯余其一的追加伤害那一半（每 600 杀 +15%，不封顶），不翻倍、不拆伤害类型。 */
+    public static final RegistryObject<SpecialEffect> SONG_OF_THE_DEAD =
+            SPECIAL_EFFECT.register("song_of_the_dead", SongOfTheDead::new);
 
     private SSSpecialEffects() {
     }

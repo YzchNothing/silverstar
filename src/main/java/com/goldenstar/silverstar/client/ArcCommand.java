@@ -12,11 +12,8 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * 只在客户端存在的调试指令：换刀光的片元程序。
  *
- * <p><b>为什么是客户端指令：</b>刀光是纯视觉的东西，服务端一无所知，
- * 换哪一份也不用告诉任何人——所以根本不进 {@code /star} 那个服务端指令树，
- * 免得为了看一眼效果还要开权限。</p>
- *
- * <p>用法：{@code /stararc} 切下一份；{@code /stararc arc_water} 直接指定；
+ * <p>刀光是纯视觉的，服务端一无所知，换哪一份也不用告诉任何人——所以不进 {@code /star} 那个服务端指令树，
+ * 免得为了看一眼效果还要开权限。用法：{@code /stararc} 切下一份；{@code /stararc arc_water} 直接指定；
  * {@code /stararc list} 列出全部可选名字。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, value = Dist.CLIENT,

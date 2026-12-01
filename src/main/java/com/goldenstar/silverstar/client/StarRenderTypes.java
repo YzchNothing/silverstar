@@ -16,16 +16,16 @@ import java.util.Map;
 /**
  * 星空层的 {@link RenderType}（渲染类型）。
  *
- * <p>RenderType 可以理解成“这一批三角形该怎么画”的一整套开关：用哪个着色器、贴哪张图、要不要混合、
- * 要不要测深度、写不写颜色……原版把它切成一个个小碎片（StateShard），拼起来复用。</p>
+ * <p>RenderType 就是「这一批三角形该怎么画」的一整套开关：用哪个着色器、贴哪张图、要不要混合、
+ * 要不要测深度、写不写颜色。原版把它切成一个个小碎片（StateShard），拼起来复用。</p>
  *
- * <p>这里所有碎片都是自己 new 的，没用原版现成的常量——那些常量原来是 {@code protected static final}，
- * 外部拿不到，要拿就得加 Access Transformer 改访问权限，不如自己造一份干净。</p>
+ * <p>这里所有碎片都自己 new，没用原版现成的常量——那些是 {@code protected static final}，外部拿不到，
+ * 要拿就得加 Access Transformer 改访问权限，不如自己造一份干净。</p>
  *
  * <p><b>只有一条入口：</b>{@link #type(StarSlot, ResourceLocation)}。
- * 用哪份程序、怎么混合、图元类型，全部由槽位决定（见 {@link StarSlot}），
- * 缓存键也由槽位自动拼出来，不再靠手写字符串——以前漏打一个 {@code "cpg@"} 就会让两把刀共用同一个
- * RenderType，于是金色幻影剑被画成银的。</p>
+ * 用哪份程序、怎么混合、图元类型全由槽位决定（见 {@link StarSlot}），缓存键也由槽位拼出来，
+ * 不再靠手写字符串——以前漏打一个 {@code "cpg@"} 就让两把刀共用同一个 RenderType，
+ * 于是金色幻影剑被画成银的。</p>
  */
 public final class StarRenderTypes {
     /** 刀光星屑用的字形图集：10 列 × 64 高，每列竖排 4 颗星（授权自 Luoee，见 mods.toml 署名）。 */
@@ -39,7 +39,7 @@ public final class StarRenderTypes {
     /** 每种（程序, 贴图）组合只造一个 RenderType，造过就缓存。 */
     private static final Map<String, RenderType> CACHE = new HashMap<>();
 
-    /** 次元斩球：几乎是个洞，亮度压到很低。不属于任何一族，只有一份。 */
+    /** 次元斩球：几乎是洞，亮度压到很低。不属于任何一族，只有一份。 */
     public static RenderType dim(ResourceLocation sheet) {
         return CACHE.computeIfAbsent("dim@" + sheet,
                 key -> create("stars_dim", StarSlot.Kind.ADDITIVE, sheet, StarShaders::dim));
@@ -55,7 +55,7 @@ public final class StarRenderTypes {
      * 某个槽位用的渲染类型。
      *
      * <p>{@code sheet} 一般是原版自己的贴图：它的 alpha 就是形状（那道弧、那把剑、那片波），
-     * 星点则由 cosmic 按空间方向算，于是形状无论怎么动，星域都是“印在同一片天上”的。</p>
+     * 星点由 cosmic 按空间方向算，于是形状怎么动，星域都是「印在同一片天上」的。</p>
      */
     public static RenderType type(StarSlot slot, ResourceLocation sheet) {
         return type(slot, sheet, null);
@@ -65,11 +65,11 @@ public final class StarRenderTypes {
      * 带内容名的重载：这个槽位要不要换一份片元程序。
      *
      * <p>{@code content} 是刀自己 json 里 {@code star_render.slots.<槽位>.content} 写的名字
-     * （取值同刀光，见 {@link StarShaders#ARC_CONTENT}）；null 或不认识就还是这个槽位自己的默认程序，
-     * 行为和没加这个参数时一模一样。</p>
+     * （取值同刀光，见 {@link StarShaders#ARC_CONTENT}）；null 或不认识就还是这个槽位的默认程序，
+     * 行为和没加这个参数一样。</p>
      *
-     * <p>混合方式、图元类型、缓冲区大小全部仍按槽位走（{@link StarSlot.Kind}）：换的只是“画什么花纹”，
-     * 不是“怎么和画面混合”。内容名进缓存键，所以同一份内容被两个槽位用时是两个 RenderType，互不覆盖。</p>
+     * <p>混合方式、图元类型、缓冲区大小仍全部按槽位走（{@link StarSlot.Kind}）：换的只是「画什么花纹」，
+     * 不是「怎么和画面混合」。内容名进缓存键，所以同一份内容被两个槽位用时是两个 RenderType，互不覆盖。</p>
      */
     public static RenderType type(StarSlot slot, ResourceLocation sheet, String content) {
         if (slot == StarSlot.ARC) {
@@ -92,10 +92,9 @@ public final class StarRenderTypes {
      * 刀身渐隐专用：程序写死成 {@code silverstar:arc_fantasy_blade}，<b>不走</b>
      * {@link StarShaders#effectiveContent(String)}。
      *
-     * <p>为什么要绕开：那个方法会让 {@code /stararc} 的全局覆盖压过刀自己 json 写的内容名。
-     * 刀身渐隐依赖自己那两份 uniform（{@code bladeOrigin}/{@code bladeAxis}）和
-     * {@code vBladePos}，一旦被顶成别的程序，渐隐代码整段不存在——表现就是
-     * 「fadeTo 写 1 和写 35 一样，柄照样满云」。用一个只认自己程序的 RenderType 把这个坑堵死。</p>
+     * <p>为什么要绕开：那个方法会让 {@code /stararc} 的全局覆盖压过刀自己 json 写的内容名。刀身渐隐依赖
+     * 自己那两份 uniform（{@code bladeOrigin}/{@code bladeAxis}）和 {@code vBladePos}，一旦被顶成别的程序，
+     * 渐隐代码整段不存在——表现就是「fadeTo 写 1 和写 35 一样，柄照样满云」。用只认自己程序的 RenderType 堵死。</p>
      */
     public static RenderType bladeFade(ResourceLocation sheet) {
         String tag = "blade_fade@" + sheet;
@@ -107,12 +106,11 @@ public final class StarRenderTypes {
     /**
      * 刀光的渲染类型：内容可以按刀换（每份内容一个 RenderType，各自缓存、互不覆盖）。
      *
-     * <p>{@code content} 是刀自己 json 里 {@code star_render.arc} 写的名字，
-     * null 或不认识就用默认那份。程序在 supplier 里现取，所以 {@code /stararc} 一改，
-     * 下一帧就换了。</p>
+     * <p>{@code content} 是刀自己 json 里 {@code star_render.arc} 写的名字，null 或不认识就用默认那份。
+     * 程序在 supplier 里现取，所以 {@code /stararc} 一改，下一帧就换了。</p>
      */
     public static RenderType arc(ResourceLocation sheet, String content) {
-        // 混合方式（加法 / 盖住）必须跟"真正生效的那份内容"一致，
+        // 混合方式（加法 / 盖住）必须跟「真正生效的那份内容」一致，
         // 否则 /stararc 一切换，程序换了而混合方式留在上一份，就会出现该透明的变实心、该实心的变荧光。
         String name = StarShaders.effectiveContent(content);
         return CACHE.computeIfAbsent("arc#" + name + "@" + sheet,
@@ -122,9 +120,9 @@ public final class StarRenderTypes {
     /**
      * 刀光专用：比别处多绑一张字形图集。
      *
-     * <p>星屑要“每个格子挑一颗星”，那颗星从图集里取，所以这一层同时需要两张贴图：
-     * 0 号给形状（顶点 UV 落在哪），1 号给字形（格子里的那颗星）。原版的多贴图
-     * 状态碎片正好干这件事，一次设置两个纹理单元，不用每帧手动绑。</p>
+     * <p>星屑要「每个格子挑一颗星」，那颗星从图集里取，所以这一层同时需要两张贴图：0 号给形状
+     * （顶点 UV 落在哪），1 号给字形（格子里的那颗星）。原版的多贴图状态碎片正好干这件事，
+     * 一次设置两个纹理单元，不用每帧手动绑。</p>
      */
     private static RenderType createGlyphArc(String name, ResourceLocation sheet) {
         return RenderType.create(
@@ -153,8 +151,8 @@ public final class StarRenderTypes {
     /**
      * 裂缝的那圈描边：贴图给形状（一条细带），顶点给颜色。
      *
-     * <p>用普通半透明混合，不用加法：加法在白天会和亮天空相加、冲成一片刺眼的白，
-     * 而且颜色永远比底下的天更亮，压不住。普通混合才能让描边保持"青白的一条线"。</p>
+     * <p>用普通半透明混合，不用加法：加法在白天会和亮天空相加冲成一片刺眼的白，而且颜色永远比底下的天更亮、
+     * 压不住。普通混合才能让描边保持「青白的一条线」。</p>
      */
     public static RenderType edge(ResourceLocation sheet) {
         return CACHE.computeIfAbsent("edge@" + sheet, key -> RenderType.create(
@@ -178,8 +176,8 @@ public final class StarRenderTypes {
      * 天上那道裂缝的底色：纯顶点色、不采贴图、不测深度。
      *
      * <p>为什么不用原版现成的 {@code entityTranslucentEmissive}：在这个时机（{@code AFTER_LEVEL}）
-     * 原版那几种实体材质实测一颗像素都落不下来，只有 {@code debugQuads} 能画——干脆自己写一份
-     * 最简程序，跟星空那几层走同一套（这套路径是验证过能画的）。</p>
+     * 原版那几种实体材质实测一颗像素都落不下来，只有 {@code debugQuads} 能画——干脆自己写一份最简程序，
+     * 跟星空那几层走同一套（这套路径验证过能画）。</p>
      */
     public static RenderType skyVoid() {
         return CACHE.computeIfAbsent("sky_void", key -> RenderType.create(
@@ -217,7 +215,7 @@ public final class StarRenderTypes {
         return RenderType.create(
                 "silverstar_stars_" + name,
                 DefaultVertexFormat.BLOCK,
-                // 刀身和光效都是 .obj 模型 → 三角形；左臂是我们自己拼的四边形 → QUADS。
+                // 刀身和光效都是 .obj 模型 → 三角形；左臂是自己拼的四边形 → QUADS。
                 arm ? VertexFormat.Mode.QUADS : VertexFormat.Mode.TRIANGLES,
                 // 左臂只有一个小壳，缓冲区小一点；光效一层能铺满半个屏幕，给大的。
                 arm ? 2048 : 2097152,
@@ -237,10 +235,10 @@ public final class StarRenderTypes {
     }
 
     /**
-     * 加法混合：颜色直接往画面上“加”，亮的更亮，黑的地方等于没画。
+     * 加法混合：颜色直接往画面上加，亮的更亮，黑的地方等于没画。
      *
      * <p>星空就该是这种效果——星星加在夜色上，而不是把底下的东西盖住。参数含义是
-     * “源颜色乘源 alpha，加到目标颜色上”。</p>
+     * 「源颜色乘源 alpha，加到目标颜色上」。</p>
      */
     private static final RenderStateShard.TransparencyStateShard ADDITIVE =
             new RenderStateShard.TransparencyStateShard("silverstar_stars_additive",

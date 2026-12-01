@@ -29,24 +29,15 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * 星陨的雨点：从主箭落点上空砸下来的一颗星云立方。
- *
- * <p>来源是秘法涡流星云之弓的「箭雨」（{@code NebulaBowArrowLow.triggerArrowRain} 与
- * {@code createSubArrow}，作者 Luoee 已授权，见 {@code mods.toml} 署名）。原作里主箭命中后，
- * 在命中点水平 ±8 格里随机取 {@code 20 + rand.nextInt(11)} 个落点，
- * 每颗子箭在落点上方 20 格生成，朝落点飞，命中后按主箭一半的伤害结算。</p>
- *
- * <p>几处照抄的地方：</p>
- * <ul>
- *   <li>速度 = {@code launchSpeed(3) × 1.8 = 5.4 格/刻}——比星弹快得多，本来就是“砸下来”。</li>
- *   <li>{@code aliveTicks} 从 {@code -rand.nextInt(20)} 起算：原作拿负数当“错峰”，
- *       效果是每颗的寿命上限错开，不会同一刻一起消失。</li>
- *   <li>每刻先算方块命中的落点（{@code Block.COLLIDER}），再判实体；两者都命中时先结算实体。</li>
- *   <li>拖尾 30 个点、相邻点最多间隔 0.75 格（小箭用的小间距），消散 15 刻后删除。</li>
- * </ul>
- *
- * <p>伤害口径改成了我们自己的：{@code 玩家当前攻击力 × 0.75}，每波生成时取一次、冻在弹体上，
- * 落地后对周围 {@link #IMPACT_RADIUS} 格内所有活物各结算一次。</p>
+ * 星陨雨点：从主箭落点上空砸下的星云立方。
+ * <p>取自秘法涡流星云之弓箭雨（{@code NebulaBowArrowLow.triggerArrowRain} / {@code createSubArrow}，
+ * 作者 Luoee，见 {@code mods.toml}）：落点水平 ±8 格内随机 {@code 20 + rand.nextInt(11)} 个，
+ * 上方 20 格生成、朝落点飞、按主箭一半伤害结算。</p>
+ * <p>照抄：速度 {@code launchSpeed(3) × 1.8 = 5.4 格/刻}；{@code aliveTicks} 从
+ * {@code -rand.nextInt(20)} 起算错峰；每刻先算方块落点（{@code Block.COLLIDER}）再判实体，
+ * 都命中时先结算实体；拖尾 30 点、相邻最多 0.75 格，消散 15 刻（现 30 刻）后删除。</p>
+ * <p>伤害改自己的：{@code 玩家当前攻击力 × 0.75}，每波取一次冻在弹体上，落地对
+ * {@link #IMPACT_RADIUS} 格内活物各结算一次。</p>
  */
 public class StarMeteorEntity extends Projectile implements MeteorVisual {
 
@@ -59,21 +50,13 @@ public class StarMeteorEntity extends Projectile implements MeteorVisual {
     /** 相邻轨迹点的最大间距（格）：比星弹的 1.5 细，原作小箭就是 0.75。*/
     public static final double TRAIL_MAX_SPACING = 0.75D;
 
-    /**
-     * 每颗雨点的伤害跟着玩家走：玩家<b>当前</b>的攻击力（含刀与药水加成）乘这个系数。
-     *
-     * <p>每波生成时取一次，取完冻在弹体上——和刀光那批「判定属于出生那一刻」的规矩一致。</p>
-     */
+    /** 每颗伤害 = 玩家当前攻击力（含刀与药水）× 此系数；每波取一次冻在弹体上，同刀光「出生即判定」的规矩。 */
     public static final float DAMAGE_FACTOR = 0.75F;
 
     /** 落点范围伤害的半径（格）：落地不再"只打一个"，这一圈内的活物各吃一次。 */
     public static final double IMPACT_RADIUS = 2.0D;
 
-    /**
-     * 一颗雨点该打多少：取玩家<b>当前</b>的攻击力（含手上刀、力量等药水加成）乘 {@link #DAMAGE_FACTOR}。
-     *
-     * <p>每波生成时调一次，结果冻在弹体上。</p>
-     */
+    /** 一颗雨点伤害：玩家当前攻击力（含手上刀、力量等药水）× {@link #DAMAGE_FACTOR}，每波生成取一次。 */
     public static float damageOf(Player player) {
         return (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE) * DAMAGE_FACTOR;
     }
@@ -118,20 +101,10 @@ public class StarMeteorEntity extends Projectile implements MeteorVisual {
         this.noCulling = true;
     }
 
-    /**
-     * 下一场星陨。
-     *
-     * @param level   服务端世界。
-     * @param shooter 施放者（即 Owner，伤害算在他头上）。
-     * @param center  雨的中心（主箭的落点。
-     * @param damage  每颗的伤害（主箭射出时就算好，冻结在实体上）
-     * @param count   颗数
-     * @return 实际生成的颗。
-     */
+    /** 下一场星陨：以 {@code center} 为心撒 {@code count} 颗，伤害 {@code damage} 已冻结。 */
     public static int rain(ServerLevel level, LivingEntity shooter, Vec3 center, float damage, int count) {
         for (int i = 0; i < count; i++) {
-            // 落点 = 以 center 为圆心、半径 RAIN_RADIUS 的圆盘里均匀取一点。
-            // （sqrt 是为了让内圈别挤成一坨，不加的话大半颗都会落在圆心附近）。
+            // 落点 = 半径 RAIN_RADIUS 的圆盘内均匀取一点；sqrt 防止大半落在圆心附近。
             double angle = level.random.nextDouble() * Math.PI * 2.0D;
             double radius = RAIN_RADIUS * Math.sqrt(level.random.nextDouble());
             double dx = Math.cos(angle) * radius;
@@ -259,7 +232,7 @@ public class StarMeteorEntity extends Projectile implements MeteorVisual {
 
         if (!this.hasHitBlock && !this.isDying()) {
             this.setPos(to.x, to.y, to.z);
-            // 原作这里还调了一次 Entity.checkInsideBlocks()（SRG m_20101_），触发仙人掌、蜜块之类的方块回调。
+            // 原作还调了 Entity.checkInsideBlocks()（SRG m_20101_），触发仙人掌、蜜块等方块回调。
             this.checkInsideBlocks();
         }
 
@@ -305,11 +278,8 @@ public class StarMeteorEntity extends Projectile implements MeteorVisual {
         this.startDeathAnimation();
     }
 
-    /**
-     * 落点范围伤害：以自己为中心、{@link #IMPACT_RADIUS} 格内的活物各吃一次 {@link #damage}。
-     *
-     * <p>所以流星不再需要"正好砸中"才有伤害，砸在脚边也算。</p>
-     */
+    /** 落点范围伤害：以自身为心、{@link #IMPACT_RADIUS} 格内活物各吃一次 {@link #damage}；
+     *  不必正好砸中，砸在脚边也算。 */
     private void impactDamage() {
         if (this.level().isClientSide() || this.damage <= 0.0F) {
             return;

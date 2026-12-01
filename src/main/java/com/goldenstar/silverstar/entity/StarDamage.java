@@ -12,21 +12,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
 /**
- * 星辰伤害：我们自己的伤害类型（{@code silverstar:star_damage}）。
- *
- * <p>它只做两件事：打出这个类型的伤害、通知 {@link StarSlow} 把目标变慢。
- * 减帧的规则、持续、动画与出伤延后全在 {@link StarSlow} 里，本类不认识它的内部实现
- * —— 只单向调用，方便以后别的技能也能单独借减帧用。</p>
- *
- * <p>为什么要有自己的类型而不是继续用 {@code minecraft:magic}：原版魔法伤害的判定太宽，
- * 拔刀剑自己的魔法收尾、别家的法术伤害全都长一个样，靠 {@code DamageSource} 分不出
- * 「这一下到底是什么打的」。有了自己的类型之后，{@code event.getSource().is(StarDamage.KEY)}
- * 就是干净的判断。</p>
- *
- * <p>护甲：1.20.1 里「穿不穿甲」不是伤害类型的字段，而是标签决定的
- * （{@code data/minecraft/tags/damage_type/bypasses_armor.json}）。模组的数据包会和原版那份
- * 合并，我们把 {@code silverstar:star_damage} 加进去，于是它和魔法伤害一样无视护甲、
- * 只吃抗性与保护类附魔。死亡提示走 {@code death.attack.silverstar.star}。</p>
+ * 星辰伤害：自定义伤害类型 {@code silverstar:star_damage}。
+ * <p>只做两件事：打出该类型伤害、通知 {@link StarSlow} 减帧；减帧规则全在 {@link StarSlow} 里，
+ * 本类单向调用，方便别的技能单独借减帧用。用自定义类型而非 {@code minecraft:magic}：原版魔法判定太宽，
+ * 拔刀剑的魔法收尾、别家的法术都长一个样，靠 {@code DamageSource} 分不出；之后
+ * {@code event.getSource().is(StarDamage.KEY)} 才是干净判断。</p>
+ * <p>护甲：1.20.1 由标签决定（{@code data/minecraft/tags/damage_type/bypasses_armor.json}），
+ * 模组数据包与原版合并，加入 {@code silverstar:star_damage} 后与魔法一样无视护甲、只吃抗性与保护类附魔；
+ * 死亡提示走 {@code death.attack.silverstar.star}。</p>
  */
 public final class StarDamage {
 
@@ -47,16 +40,9 @@ public final class StarDamage {
         return new DamageSource(holder, causer);
     }
 
-    /**
-     * 打一下星辰伤害，并让目标开始减帧。
-     *
-     * <p>先把无敌帧清掉：这套伤害本来就是靠高频命中的，吃无敌帧会直接丢一半。</p>
-     *
-     * <p>减帧不跟着 {@code hurt()} 的返回值走：只要这一下真打到了活着的生物就挂上，
-     * 哪怕它免疫伤害（假人、无敌帧外的特殊实体）。判定的是「挨了这一下」，不是「掉了血」。</p>
-     *
-     * @return 目标是否真的掉了血（已经死了、无敌、免疫时为 {@code false}）
-     */
+    /** 打一下星辰伤害并让目标减帧。先清无敌帧（这套伤害靠高频命中，吃无敌帧直接丢一半）；
+     *  减帧不看 {@code hurt()} 返回值，只要真打到活物就挂上，免疫伤害也挂——判定「挨了这一下」而非「掉了血」。
+     *  @return 目标是否真的掉了血（已死、无敌、免疫时为 {@code false}） */
     public static boolean hit(LivingEntity target, Entity causer, float amount) {
         if (target.level().isClientSide() || amount <= 0.0F || !target.isAlive()) {
             return false;

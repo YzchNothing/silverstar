@@ -17,13 +17,13 @@ import java.util.Map;
  * 星弹的三种渲染类型，1:1 照抄秘法涡流 {@code ModRenderType.trailAdditive/trailGlowTriangles/trailGlowQuads}
  * （作者 Luoee 已授权）。
  *
- * <p>照抄点（上一版我自作聪明改错了，导致淡粉＋分段接缝＋看不到贴图）：</p>
+ * <p>照抄点（上一版自作聪明改错了，导致淡粉＋分段接缝＋看不到贴图）：</p>
  * <ul>
- *   <li>顶点格式是 <b>{@code DefaultVertexFormat.NEW_ENTITY}</b>（原作的 {@code f_85812_}），
- *       不是 POSITION_COLOR_TEX_LIGHTMAP —— 所以顶点必须带 position/color/uv0/overlay/uv2/normal。</li>
- *   <li>着色器是 <b>{@code rendertype_entity_translucent}</b>（原作的 {@code f_173066_}），
- *       不是 position_color —— 这样贴图和 UV 才真的起作用。</li>
- *   <li>混合是 <b>GLINT 式加色</b>（原作的 {@code f_110137_}：SRC_COLOR, ONE / ZERO, ONE），
+ *   <li>顶点格式是 <b>{@code DefaultVertexFormat.NEW_ENTITY}</b>（原作 {@code f_85812_}），
+ *       不是 POSITION_COLOR_TEX_LIGHTMAP——顶点必须带 position/color/uv0/overlay/uv2/normal。</li>
+ *   <li>着色器是 <b>{@code rendertype_entity_translucent}</b>（原作 {@code f_173066_}），
+ *       不是 position_color——这样贴图和 UV 才真的起作用。</li>
+ *   <li>混合是 <b>GLINT 式加色</b>（原作 {@code f_110137_}：SRC_COLOR, ONE / ZERO, ONE），
  *       不是半透明，也不是 SRC_ALPHA/ONE。</li>
  *   <li>写深度：带子是 COLOR_WRITE（不写深度）；锥体是 COLOR_DEPTH_WRITE + LEQUAL。</li>
  * </ul>

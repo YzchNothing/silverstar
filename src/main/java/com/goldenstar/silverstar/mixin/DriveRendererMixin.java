@@ -16,11 +16,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 斩击波（{@code EntityDrive}）的星空层。
- *
- * <p>波刀龙胆、纵斩波、横斩波都是同一个实体，原版这个渲染器只画一次
- * {@code renderOverridedLuminous(model/util/drive.obj, "base", model/util/ss.png)}，
- * 没有分层，所以这里只要把这唯一的一次换成星空就够了。</p>
+ * 斩击波（{@code EntityDrive}）的星空层：波刀龙胆、纵斩波、横斩波是同一个实体，原版只画一次
+ * {@code renderOverridedLuminous(model/util/drive.obj, "base", model/util/ss.png)}，没有分层，所以换这一处就够。
  */
 @Mixin(DriveRenderer.class)
 public abstract class DriveRendererMixin {
@@ -48,10 +45,8 @@ public abstract class DriveRendererMixin {
     }
 
     /**
-     * 交给原版画的时候，把金色星那道斩击波的亮度压下来。
-     *
-     * <p>原版是 {@code setCol((getColor() & 0xFFFFFF) | alpha)} + 加法混合 + 满亮度，
-     * 金色比默认的蓝亮得多，光影的 bloom 会把它烧成一片白。</p>
+     * 原版以 {@code setCol((getColor() & 0xFFFFFF) | alpha)} + 加法混合 + 满亮度绘制；金色比默认蓝亮得多，
+     * 光影 bloom 会烧成一片白，所以交给原版画时把亮度压下来。
      */
     @Redirect(method = RENDER_IMPL, at = @At(value = "INVOKE",
             target = "Lmods/flammpfeil/slashblade/client/renderer/util/BladeRenderState;setCol(I)V"))

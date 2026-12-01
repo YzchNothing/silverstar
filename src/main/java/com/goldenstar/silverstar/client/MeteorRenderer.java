@@ -21,15 +21,15 @@ import java.util.List;
 /**
  * 星陨系列（主箭 + 雨点）共用的渲染：一条渐细的拖尾带子 ＋ 几颗同心旋转的星云立方。
  *
- * <p>照抄秘法涡流的 {@code NebulaBowArrowLowRenderer} / {@code NebulaBowArrowRenderer}
- * （作者 Luoee 已授权）。两个 RenderType 定义在 {@link StarMeteorRenderTypes} 里，参数逐条按原作：
- * 拖尾走 cosmic 着色器的三角带，立方体走原版闪电着色器。</p>
+ * <p>照抄秘法涡流的 {@code NebulaBowArrowLowRenderer} / {@code NebulaBowArrowRenderer}（作者 Luoee 已授权）。
+ * 两个 RenderType 定义在 {@link StarMeteorRenderTypes}，参数逐条按原作：拖尾走 cosmic 着色器的三角带，
+ * 立方体走原版闪电着色器。</p>
  *
- * <p>顶点格式是 {@code POSITION_COLOR_NORMAL}（原作 {@code f_166851_}），所以拖尾与立方体
- * 都只写 pos + color + normal——<b>没有 UV、没有 uv2</b>，跟原作写法一致。</p>
+ * <p>顶点格式是 {@code POSITION_COLOR_NORMAL}（原作 {@code f_166851_}），拖尾与立方体都只写
+ * pos + color + normal——<b>没有 UV、没有 uv2</b>，跟原作写法一致。</p>
  *
- * <p>主箭和雨点的差别只在四个数：头宽（0.6 对 0.2）、立方体个数（5 对 3）、
- * 立方体基础边长（0.9 对 0.3）与每颗的递减量（0.15 对 0.05），都由构造器传进来。</p>
+ * <p>主箭和雨点的差别只在四个数：头宽（0.6 对 0.2）、立方体个数（5 对 3）、基础边长（0.9 对 0.3）、
+ * 每颗的递减量（0.15 对 0.05），都由构造器传进来。</p>
  */
 public class MeteorRenderer<T extends Entity & MeteorVisual> extends EntityRenderer<T> {
 
@@ -71,13 +71,37 @@ public class MeteorRenderer<T extends Entity & MeteorVisual> extends EntityRende
             return;
         }
 
-        this.renderTrail(entity, partialTick, poseStack, buffers, death, fade);
+        // 拖尾用的是我们自己的核心着色器：开着光影时 Iris 在世界那一趟把它顶掉，画了也看不见
+        // （立方体用原版闪电着色器，不受影响）。所以光影下只记下来，等 StarDeferred.onStage 在 Iris 合成之后（AFTER_LEVEL）补画。
+        if (StarOverlay.shaderPackActive() && !StarMeteorDeferred.isReplaying()) {
+            StarMeteorDeferred.record(entity, partialTick, poseStack.last().pose());
+        } else {
+            this.renderTrail(entity, partialTick, poseStack, buffers, death, fade);
+        }
         this.renderCubes(entity, partialTick, poseStack, buffers, death, fade);
 
         // 原作在这之后立刻 endBatch()：带子的 uniform 是全局的，不在这刷掉会被后面的绘制复用。
         if (buffers instanceof MultiBufferSource.BufferSource source) {
             source.endBatch();
         }
+    }
+
+    /**
+     * 重放用入口：{@link StarMeteorDeferred} 在 {@code AFTER_LEVEL} 调回来，只补这一条拖尾
+     * （立方体已经在世界那一趟画过了，不能重复画）。参数与 {@link #render} 同一帧捕获，
+     * 所以重算出来的淡出与距离衰减跟当时一致。
+     */
+    void replayTrail(T entity, float partialTick, PoseStack poseStack, MultiBufferSource buffers) {
+        float death = entity.meteorDeathProgress(partialTick);
+        Vec3 at = new Vec3(
+                Mth.lerp(partialTick, entity.xOld, entity.getX()),
+                Mth.lerp(partialTick, entity.yOld, entity.getY()),
+                Mth.lerp(partialTick, entity.zOld, entity.getZ()));
+        float fade = distanceFade((float) at.distanceTo(this.entityRenderDispatcher.camera.getPosition()));
+        if (fade < 0.001F) {
+            return;
+        }
+        this.renderTrail(entity, partialTick, poseStack, buffers, death, fade);
     }
 
     /** 原作 {@code shouldRender}：距离平方 < 65536（256 格），不看视锥。 */
@@ -89,10 +113,7 @@ public class MeteorRenderer<T extends Entity & MeteorVisual> extends EntityRende
         return dx * dx + dy * dy + dz * dz < 65536.0D;
     }
 
-    /**
-     * 原作 {@code Helper.calculateDistanceFade}：0.5 格内完全透明、0.5~1.5 格线性、1.5 格外满值。
-     * 也就是说「远一点就淡掉」不是他们的做法——只防止带子糊在镜头上。
-     */
+    /** 原作 {@code Helper.calculateDistanceFade}：0.5 格内全透明、0.5~1.5 格线性、1.5 格外满值，只为防带子糊在镜头上，不是「远一点就淡掉」。 */
     private static float distanceFade(float distance) {
         if (distance <= 0.5F) {
             return 0.0F;

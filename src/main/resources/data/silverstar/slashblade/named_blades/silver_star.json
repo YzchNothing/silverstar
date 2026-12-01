@@ -15,7 +15,7 @@
   ],
   "name": "silverstar:silver_star",
   "properties": {
-    "attack_base": 75.0,
+    "attack_base": 56.0,
     "max_damage": 75,
     "slash_art": "silverstar:paradise_falls",
     "sword_type": [

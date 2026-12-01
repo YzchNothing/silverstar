@@ -12,11 +12,9 @@ import net.minecraftforge.fml.common.Mod;
 import java.io.IOException;
 
 /**
- * 全屏"世界变黑"用的 {@code black_world} 程序。
- *
- * <p>着色器文件整份复制自秘法涡流（作者 Luoee 已授权），只把程序名换成
- * {@code silverstar:black_world}。顶点格式与原文一致：{@code DefaultVertexFormat.POSITION}
- * （原文写的是 SRG 名 {@code f_85814_}，按字段声明顺序核对过就是 POSITION）。</p>
+ * 全屏「世界变黑」用的 {@code black_world} 程序：着色器文件整份复制自秘法涡流（作者 Luoee 已授权），
+ * 只把程序名换成 {@code silverstar:black_world}。顶点格式与原文一致：{@code DefaultVertexFormat.POSITION}
+ * （原文写 SRG 名 {@code f_85814_}，按字段声明顺序核对过就是 POSITION）。
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SSWorldShaders {

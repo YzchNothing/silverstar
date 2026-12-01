@@ -12,13 +12,9 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 /**
- * 本模组的客户端配置。
+ * 本模组的客户端配置（{@code config/silverstar-client.toml}，不进存档），只影响本机画面。
  *
- * <p>配置项写在玩家自己电脑上的 {@code config/silverstar-client.toml} 里，不进存档，
- * 所以在服务器上玩的时候，开关只影响“我这台电脑看到的画面”，不会改变别人看到的样子。</p>
- *
- * <p>为什么放在客户端：星空渲染纯粹是画面上的一层替换，服务端根本不知道也不关心，
- * 硬塞进通用配置反而会让服务器多出一份没人看的文件。</p>
+ * <p>放客户端而非通用：星空渲染服务端不参与，通用配置会在服务端多生成一份不会被读的文件。</p>
  */
 public final class SSConfig {
     private SSConfig() {
@@ -36,43 +32,40 @@ public final class SSConfig {
 
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
-    /** 刀身（以及刀鞘）是否也画成星空。默认关，只保留刀光、斩击波这些特效上的星空。 */
+    /** 刀身（以及刀鞘）是否同样应用星空渲染。默认关闭，仅保留刀光、斩击波等特效上的星空。 */
     private static final ForgeConfigSpec.BooleanValue BLADE_STAR_RENDER = BUILDER
             .comment(
-                    "纯银星的刀身/刀鞘是否使用星空渲染。",
-                    "关（默认）：刀身上是刀本身的贴图。",
-                    "开：刀身也铺星空，和刀光同一套算法。",
-                    "改完直接生效，不用重启游戏。")
+                    "是否对刀身与刀鞘应用星空渲染。",
+                    "false（默认）：刀身显示自身材质。",
+                    "true：刀身同样应用星空，与刀光使用同一套算法。",
+                    "修改后立即生效，无需重启游戏。")
             .define("bladeStarRender", false);
 
-    /** 左手星空壳什么时候出现。 */
+    /** 左臂星空壳的显示条件。 */
     private static final ForgeConfigSpec.IntValue ARM_RENDER_MODE = BUILDER
             .comment(
-                    "左臂星空壳的出现条件。纯银星和金色星都算“我们的刀”。",
-                    "0（默认）：第 1 格是我们的刀、并且主手拿的不是我们的刀时才显示。",
-                    "1：只要快捷栏（第 1~9 格）里任意一格有我们的刀就显示；"
-                            + "此时主手如果正拿着刀，左臂自动用那把刀的颜色。",
-                    "2：不管背包里有什么，左臂一律是星空；"
-                            + "此时主手如果正拿着刀，左臂自动用那把刀的颜色。",
-                    "也就是说：只要不是 0，手持纯银星就是青色、手持金色星就是金色，"
+                    "左臂星空壳的显示条件。本模组的刀指纯银星与金色星。",
+                    "0（默认）：快捷栏第 1 格为本模组的刀，且主手未持有本模组的刀时显示。",
+                    "1：快捷栏第 1~9 格中任意一格持有本模组的刀时显示；"
+                            + "此时若主手持有本模组的刀，左臂颜色跟随主手之刀。",
+                    "2：无论背包内容如何，左臂始终显示星空；"
+                            + "此时若主手持有本模组的刀，左臂颜色跟随主手之刀。",
+                    "结论：取值不为 0 时，手持纯银星为青色、手持金色星为金色，"
                             + "优先于 armColorMode。",
-                    "改完直接生效，不用重启游戏。")
+                    "修改后立即生效，无需重启游戏。")
             .defineInRange("armRenderMode", ARM_MODE_DEFAULT, ARM_MODE_DEFAULT, ARM_MODE_ALWAYS);
 
     /**
-     * 左臂星空用谁的颜色。
-     *
-     * <p>只在 {@code armRenderMode} 为 1 或 2 时才有意义：
-     * 那两种模式下左臂不看主手拿着什么，所以必须有个地方决定它染成谁的颜色。</p>
+     * 左臂星空颜色来源；仅 {@code armRenderMode} 为 1 或 2 时生效（这两种模式不读主手）。
      */
     private static final ForgeConfigSpec.IntValue ARM_COLOR_MODE = BUILDER
             .comment(
-                    "左臂星空壳用谁的颜色（仅当 armRenderMode = 1 或 2 时生效）。",
-                    "注意：主手正拿着我们的刀时，颜色由手上那把决定，本项不参与。",
-                    "0（默认）：自动——触发它的是哪把刀就用哪把刀的颜色。",
+                    "左臂星空壳使用的颜色（仅当 armRenderMode 为 1 或 2 时生效）。",
+                    "注意：主手持有本模组的刀时，颜色由主手之刀决定，本项不参与。",
+                    "0（默认）：自动，按触发显示的刀决定颜色。",
                     "1：固定青色（纯银星）。",
                     "2：固定金色（金色星）。",
-                    "改完直接生效，不用重启游戏。")
+                    "修改后立即生效，无需重启游戏。")
             .defineInRange("armColorMode", ARM_COLOR_AUTO, ARM_COLOR_AUTO, ARM_COLOR_GOLD);
 
     /** 交给 Forge 注册的那份规格。 */
@@ -96,11 +89,8 @@ public final class SSConfig {
     private static int forgeArmColor = ARM_COLOR_AUTO;
 
     /**
-     * 刀身星空开关。
-     *
-     * <p>Forge 的配置值只在启动时读一次，玩家在游戏里把文件改掉要重启才生效——这种事已经踩过两次，
-     * 所以这里不用 {@code get()}，改成自己盯着 {@code silverstar-client.toml} 的修改时间：
-     * 文件一变就重新解析，最多半秒就能跟上，改完立刻看得见效果。</p>
+     * 刀身星空开关：Forge 配置只在启动读一次，这里改为盯 {@code silverstar-client.toml} 的修改时间热解析，
+     * 最多半秒生效。
      */
     public static boolean bladeStarRender() {
         refresh();
@@ -117,9 +107,7 @@ public final class SSConfig {
     }
 
     /**
-     * 左臂星空壳的出现条件：{@link #ARM_MODE_DEFAULT} / {@link #ARM_MODE_HOTBAR} / {@link #ARM_MODE_ALWAYS}。
-     *
-     * <p>和刀身开关共用同一次文件读取，所以两个选项的“改完立刻生效”是同一套机制。</p>
+     * 左臂星空壳出现条件；与刀身开关共用同一次文件读取，同样热生效。
      */
     public static int armRenderMode() {
         refresh();
@@ -138,9 +126,7 @@ public final class SSConfig {
     }
 
     /**
-     * 左臂星空用谁的颜色：{@link #ARM_COLOR_AUTO} / {@link #ARM_COLOR_SILVER} / {@link #ARM_COLOR_GOLD}。
-     *
-     * <p>和另外两个选项同一套热加载机制，改完半秒内生效。</p>
+     * 左臂星空颜色：{@link #ARM_COLOR_AUTO} / {@link #ARM_COLOR_SILVER} / {@link #ARM_COLOR_GOLD}；同一套热加载，半秒内生效。
      */
     public static int armColorMode() {
         refresh();

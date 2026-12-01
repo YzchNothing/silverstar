@@ -24,10 +24,10 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 /**
- * 本 mod 的网络通道。目前只有一条消息：{@link RiftPacket}。
+ * 本 mod 的网络通道（共 5 条消息，含 {@link RiftPacket}）。
  *
- * <p>用 1.20.1 的老接口 {@code NetworkRegistry.newSimpleChannel}（这个版本的 Forge 还没有
- * {@code ChannelBuilder}），注册完立刻可以用 {@code send}。</p>
+ * <p>用 1.20.1 的 {@code NetworkRegistry.newSimpleChannel}：这个版本的 Forge 还没有
+ * {@code ChannelBuilder}。</p>
  */
 public final class SSNetwork {
 
@@ -70,7 +70,7 @@ public final class SSNetwork {
 
     private static void handleStarSlow(StarSlowPacket packet, Supplier<NetworkEvent.Context> context) {
         NetworkEvent.Context ctx = context.get();
-        // 到期刻要用客户端世界的 gameTime 算，所以这一步必须交给客户端类，不能在 common 里取
+        // 到期刻要用客户端世界的 gameTime 算，必须交给客户端类处理。
         ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                 () -> () -> com.goldenstar.silverstar.client.StarSlowClient.applySlow(packet.entityId(), packet.ticks())));
         ctx.setPacketHandled(true);
@@ -110,7 +110,7 @@ public final class SSNetwork {
         ctx.setPacketHandled(true);
     }
 
-    /** 服务端：让 center 附近 60 格的玩家镜头抖起来（sky_ripper 的半径）。 */
+    /** 服务端：让 center 附近 60 格的玩家镜头抖动（sky_ripper 的半径）。 */
     public static void sendShake(ServerLevel level, Vec3 center, float intensity, int duration,
                                  int typeId, float frequency, double radius) {
         CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
@@ -118,7 +118,7 @@ public final class SSNetwork {
                 new ShakePacket(intensity, duration, typeId, frequency, center, radius));
     }
 
-    /** 服务端：让 origin 附近 128 格的玩家看到一次"世界变黑"（1 秒）。 */
+    /** 服务端：让 origin 附近 128 格的玩家看到一次“世界变黑”（1 秒）。 */
     public static void sendBlackWorld(ServerLevel level, Vec3 origin) {
         CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
                         origin.x, origin.y, origin.z, RIFT_RADIUS, level.dimension())),
@@ -135,21 +135,17 @@ public final class SSNetwork {
     }
 
     /**
-     * 开一道幕需要的三个参数：朝哪、洞里填什么程序、是不是金色。
+     * 开一道幕的三个参数：方位角、洞内填充、是否金色。
      *
-     * <p>方位角是 {@link com.goldenstar.silverstar.client.SkyRift} 的约定（角度，0 = 正南、90 = 正东，
-     * 几何上是 {@code (sin az, cos az)}），而玩家 yaw 朝的是 {@code (-sin yaw, cos yaw)}，
-     * 所以两者差一个符号：{@code azimuth = -yaw}。这一步以前在两个调用点各写一遍，
-     * 终幕那边漏了，东西方向就会镜像。</p>
+     * <p>方位角是 {@link com.goldenstar.silverstar.client.SkyRift} 的约定（0 = 正南、90 = 正东，
+     * 几何上是 {@code (sin az, cos az)}），与玩家 yaw 差一个符号：{@code azimuth = -yaw}。
+     * 终幕曾漏算这一步，东西方向镜像。</p>
      */
     public record RiftFill(float azimuth, String content, boolean gold) {
     }
 
     /**
-     * 由「放招的人 + 他手里那把刀」算出开幕参数。
-     *
-     * <p>洞里的填充取刀自己 json 里 {@code star_render} 的 sky 槽内容（例如幻想测试刀 = {@code arc_fantasy}），
-     * 空串交给客户端走默认青白星河。</p>
+     * 由放招玩家与主手刀取 {@code sky} 槽填充（空串 = 默认青白星河）。
      */
     public static RiftFill riftFillFor(ServerPlayer player, ItemStack blade) {
         String content = "";
@@ -168,11 +164,7 @@ public final class SSNetwork {
     }
 
     /**
-     * 开一道幕 —— 这是唯一入口，{@code /star rift} 与终幕都调它。
-     *
-     * <p>方位（{@code azimuth = -yaw}）、洞里填什么（他手里那把刀的 sky 槽）、是不是金色，
-     * 全在这里一次算完；调用方只管说「给这个玩家开多少刻」。返回本次用的参数，
-     * 方便指令把「方位 / 填充」回显给玩家。</p>
+     * 开一道幕的唯一入口（{@code /star rift} 与终幕共用），返回本次参数供回显。
      */
     public static RiftFill openRift(ServerPlayer player, int ticks) {
         RiftFill fill = riftFillFor(player, player.getMainHandItem());
@@ -182,14 +174,8 @@ public final class SSNetwork {
     }
 
     /**
-     * 服务端：告诉<b>同一个维度里的所有人</b>“天上裂了”。洞里填什么由 content/gold 决定（空串 = 默认）。
-     *
-     * <p>范围是<b>整个维度</b>，不是 {@link #RIFT_RADIUS} 格：光幕画在天上，本来就不该只有
-     * 跑到跟前的人才看得见——离得远的人抬头照样能看到同一片天。跨维度仍然收不到
-     * （别的维度没有这片天，方位角也没有意义）。</p>
-     *
-     * <p>震屏与黑屏不跟着放宽，它们还是按自己那点半径发（远处的人不该被震、也不该被黑屏），
-     * 见 {@link #sendShake} 与 {@link #sendBlackWorld}。</p>
+     * 服务端：告诉同维度所有人「天上裂了」，范围是整个维度而非 {@link #RIFT_RADIUS} 格
+     * （光幕在天上，远处抬头也看得见）；震屏与黑屏仍按各自半径发。
      */
     public static void sendRift(ServerLevel level, Vec3 origin, int ticks, float azimuth,
                                 String content, boolean gold) {

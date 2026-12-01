@@ -10,8 +10,8 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * 星弹的客户端注册：把 {@link StarBallRenderer} 挂到 {@code silverstar:star_ball} 上。
  *
- * <p>单独一个类、并且用 {@code value = Dist.CLIENT} 的 {@link Mod.EventBusSubscriber}：
- * 服务端不会加载这个类，也就不会碰到只有客户端才有的渲染类。</p>
+ * <p>单独一个类并挂 {@code value = Dist.CLIENT} 的 {@link Mod.EventBusSubscriber}：服务端不会加载这个类，
+ * 也就碰不到只有客户端才有的渲染类。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class StarBallClientSetup {

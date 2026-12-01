@@ -15,26 +15,14 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 特殊效果「幻刃风暴·终焉」。
+ * 特殊效果「幻刃风暴·终焉」：结构照抄 SJAP 的 {@code slashblade_addon:burst_drive}，
+ * 每刀斩出时（{@link SlashBladeEvent.DoSlashEvent}）在玩家面前额外生成一道幻影刃。
  *
- * <p>结构照抄 SJAP 的 {@code slashblade_addon:burst_drive}（幻刃风暴）：
- * 每一刀斩出的瞬间（{@link SlashBladeEvent.DoSlashEvent}），在玩家面前额外生成一道幻影刃。
- * 与那一边不同的只有两处：</p>
+ * <p>与原版不同两处：门槛改为 ≥ {@value #REQUIRED_LEVEL}；伤害改为 {@code (玩家数值 + 拔刀剑数值 + 精炼数) * 1.5}。
+ * 写成倍率是因为 {@link Drive#doSlash} 只存数字，真正结算在 {@code AttackManager.areaAttack → doMeleeAttack →
+ * PlayerAttackHelper.attack} 还会乘面板攻击力与附魔、集中力/精炼奖励；代价是最终值有漂移，换来原版整套命中判定。</p>
  *
- * <ul>
- *   <li><b>门槛</b>：原版是「玩家经验等级 &gt; 30」，这里是 <b>≥ {@value #REQUIRED_LEVEL}</b>；</li>
- *   <li><b>伤害</b>：原版直接把本次斩击的倍率原样交回去，这里换成我们自己的口径
- *       {@code (玩家数值 + 拔刀剑数值 + 精炼数) * 1.5}。</li>
- * </ul>
- *
- * <p>为什么伤害写成「倍率」而不是直接给一个伤害值：{@link Drive#doSlash} 只是把数字存进
- * {@code EntityDrive}，真正的结算在 {@code AttackManager.areaAttack → doMeleeAttack →
- * PlayerAttackHelper.attack}，那里会再乘玩家面板攻击力（以及附魔、集中力/精炼奖励）。
- * 所以这里把目标伤害除以面板攻击力折成倍率。代价是最终值会带一点「附魔 + 集中力」的漂移，
- * 换来的是照抄原版那一整套命中判定（范围、无敌帧处理、击退、命中音效）。</p>
- *
- * <p>需求等级传 {@code REQUIRED_LEVEL - 1}：原版 tooltip 判的是 {@code requestLevel < level}
- * （严格大于），减一之后「刚满足等级」时既真的生效、提示里也是红字。</p>
+ * <p>传 {@code REQUIRED_LEVEL - 1}：tooltip 判 {@code requestLevel < level}，减一后刚满足等级时既生效又红字。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID)
 public class PhantomStormFinale extends SpecialEffect {

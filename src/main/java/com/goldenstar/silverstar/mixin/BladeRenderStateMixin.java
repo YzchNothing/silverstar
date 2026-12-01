@@ -1,5 +1,6 @@
 package com.goldenstar.silverstar.mixin;
 
+import com.goldenstar.silverstar.client.StarDeferred;
 import com.goldenstar.silverstar.client.StarOverlay;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mods.flammpfeil.slashblade.client.renderer.model.obj.WavefrontObject;
@@ -16,23 +17,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.function.Function;
 
 /**
- * 让纯银星的刀身本体和刀鞘直接以星空材质出现。
+ * 让纯银星的刀身本体与刀鞘直接以星空材质出现：{@code BladeRenderState.renderOverrided} 是拔刀剑画模型的唯一出口，
+ * 在它动手之前改用我们的 RenderType 重画并取消原调用——位置、大小、角度天然一致，不用自己算任何变换。
  *
- * <p>拔刀剑画模型只有一个总出口：{@code BladeRenderState.renderOverrided}。
- * 模型、位姿、朝向、组名，全都是它上游算好之后传进来的，我们只要在它动手之前插一脚，
- * 把这一层改用我们自己的 RenderType 重画一遍，然后把原调用取消掉——位置、大小、角度天然一致，
- * 不需要自己算任何变换。</p>
+ * <p>挡哪几层见 {@link StarOverlay#tryBladeStar}；附魔光（renderOverridedLuminous）与物品栏图标（item_blade）
+ * 走别的方法或组名，不受影响。</p>
  *
- * <p>挡的是哪几层见 {@link StarOverlay#tryBladeStar}。附魔光（renderOverridedLuminous）、
- * 物品栏图标（item_blade）走的是别的方法或别的组名，不受影响。</p>
- *
- * <p>注意这里的 handler 必须是 <b>static</b>：被注入的 {@code renderOverrided} 本身就是静态方法，
- * 修饰符必须和目标方法一致，否则启动时会报
+ * <p>handler 必须 static：目标 {@code renderOverrided} 是静态方法，修饰符不一致会报
  * {@code 'static' modifier of handler method does not match target}。</p>
+ *
+ * <p>另一个职责：拦住刀鞘那一笔，把第一人称手里的云提前吐出——原版顺序 {@code blade → sheath}，
+ * 云必须插在两者之间，否则会从鞘里透出来，见 {@link StarDeferred#flushHandCloudBeforeSheath()}。</p>
  */
 @Mixin(BladeRenderState.class)
 public class BladeRenderStateMixin {
     private static final String RENDER_OVERRIDED = SSDescriptors.OVERRIDED;
+
+    /** 拔刀剑给刀鞘用的组名。 */
+    private static final String SHEATH = "sheath";
 
     @Inject(method = RENDER_OVERRIDED, at = @At("HEAD"), cancellable = true)
     private static void silverstar$starBlade(ItemStack stack, WavefrontObject model, String target,
@@ -40,6 +42,10 @@ public class BladeRenderStateMixin {
                                              MultiBufferSource buffers, int light,
                                              Function<ResourceLocation, RenderType> renderTypeGetter,
                                              boolean useGlint, CallbackInfo ci) {
+        // 鞘要开始画了：先把手里那把刀的云落地，排在刃之后、鞘之前。只对「第一人称手里那把」有货，别处是空转。
+        if (SHEATH.equals(target)) {
+            StarDeferred.flushHandCloudBeforeSheath();
+        }
         if (StarOverlay.tryBladeStar(stack, model, target, texture, pose, buffers, light)) {
             ci.cancel();
         }

@@ -23,11 +23,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 「天堂陨落」分两段：
- * 前半段——以使用者碰撞箱为中心向外 9 格扫一遍范围，对范围内所有可锁定目标召唤次元斩并施加 2 秒缓慢 XI，
- * 把这一批目标的 UUID 记下来；一个目标都没有时什么也不做（不空放）。
- * 停顿一会儿后，在这批目标里挑出次元斩打完之后剩余血量最低的那只。
- * 它上空 3 格是通的，就瞬移到它上方 4 格接空坠斩；被方块挡住，就瞬移到它背后接虚无刀界。
+ * 「天堂陨落」分两段：前半段以使用者碰撞箱为中心 9 格扫一遍，对范围内可锁定目标召唤次元斩
+ * 并施加 2 秒缓慢 XI，记下这批目标 UUID，一个都没有就什么也不做；停顿后在这批目标里挑出
+ * 次元斩打完后剩余血量最低的一只：上空 3 格通就瞬移到上方 4 格接空坠斩，被方块挡住就瞬移到背后接虚无刀界。
  */
 public final class ParadiseFalls {
     private static final double RANGE = 9.0D;
@@ -38,15 +36,10 @@ public final class ParadiseFalls {
     private static final double BEHIND_DISTANCE = 2.0D;
     private static final int SLOW_TICKS = 40;
     private static final int SLOW_AMPLIFIER = 10;
-    /**
-     * 普通版第几 tick 放次元斩。15 对应原版动作的 1923 帧（1900 起算 23 帧 ≈ 15 tick），
-     * 早于此值人体还在拔刀蓄力。
-     */
+    /** 普通版第几 tick 放次元斩。15 对应原版动作 1923 帧（1900 起算 23 帧 ≈ 15 tick），早于此人体还在拔刀蓄力。 */
     private static final long CAST_TICK = 15L;
-    /**
-     * 完美版第几 tick 放：动作从 1923 帧（斩出那一帧）直接起算，没有蓄力，所以第 1 tick 就该出刀。
-     * 用 1 而不是 0，是因为不能赌 tickAction 在 elapsed=0 时一定被调到。
-     */
+    /** 完美版第几 tick 放：动作从 1923 帧（斩出那一帧）直接起算、没有蓄力，所以第 1 tick 就该出刀。
+     *  用 1 而不是 0，是因为不能赌 tickAction 在 elapsed=0 时一定被调到。 */
     private static final long JUST_CAST_TICK = 1L;
     /** 次元斩放完后的停顿（约 0.7 秒）才瞬移，要留在 startAndEnd 的帧区间内。 */
     private static final long DROP_DELAY = 14L;
@@ -97,10 +90,10 @@ public final class ParadiseFalls {
 
             victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_AMPLIFIER));
 
-            // 自己造球、摆到目标身上（这条路的目标位置是准的）。完美版再多打一个 Critical 标记：
-            // 原版 doJudgementCutJust 相对普通版的全部差异就是这一句 —— 击退改抛飞、多甩一道刀光。
+            // 自己造球、摆到目标身上（这条路目标位置是准的）。完美版多打一个 Critical 标记：
+            // 原版 doJudgementCutJust 相对普通版的全部差异就是这一句——击退改抛飞、多甩一道刀光。
             EntityJudgementCut cut = new EntityJudgementCut(SlashBlade.RegistryEvents.JudgementCut, level);
-            // 高度对齐普通/完美次元斩（它落在准心指到的那一点，约等于生物眼睛高度），
+            // 高度对齐普通/完美次元斩（落在准心指到那一点，约等于生物眼睛高度），
             // 而不是 doJudgementCutSuper 那样落在脚下。
             Vec3 eye = victim.getEyePosition();
             cut.setPos(eye.x, eye.y, eye.z);

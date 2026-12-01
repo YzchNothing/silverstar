@@ -25,13 +25,12 @@ import java.util.Set;
 /**
  * 减帧的客户端那一半：把挥砍动画拨慢，再给自己泛一层紫。
  *
- * <p>服务端只负责「谁、挂多久」（{@link StarSlow}）。动画是纯客户端的事：
- * {@code LivingEntity} 的 {@code attackAnim} 是由 {@code swingTime} 除出来的，所以每刻把
- * {@code swingTime} 往回拨一格，{@link StarSlow#STRETCH} 刻里有 3 刻拨回去，净速度就只剩 1/4，
- * 而且仍然是逐刻插值的平滑慢放，不是每 4 刻跳一格。</p>
+ * <p>服务端只负责「谁、挂多久」（{@link StarSlow}）。动画是纯客户端的事：{@code attackAnim} 由
+ * {@code swingTime} 除出来，所以每刻把 {@code swingTime} 往回拨一格，{@link StarSlow#STRETCH} 刻里有 3 刻
+ * 拨回去，净速度只剩 1/4，而且仍是逐刻插值的平滑慢放，不是每 4 刻跳一格。</p>
  *
- * <p>身体转向同理：{@code yBodyRotO} 是这一帧开始时的角度、{@code yBodyRot} 是算完之后的角度，
- * 把差值缩到 1/4 就够——下一帧会以这个新角度当起点，不会累积误差。</p>
+ * <p>身体转向同理：{@code yBodyRotO} 是这一帧开始时的角度、{@code yBodyRot} 是算完之后的角度，把差值缩到
+ * 1/4 就够——下一帧以这个新角度当起点，不会累积误差。</p>
  */
 public final class StarSlowClient {
 
@@ -44,8 +43,8 @@ public final class StarSlowClient {
     /**
      * 原版一刀的时长（刻）。
      *
-     * <p>{@code LivingEntity.getCurrentSwingDuration()} 是 <b>private</b> 的、也没有任何子类覆盖
-     * （javap 核过：{@code Player} / {@code LocalPlayer} 都没有），所以恒为 6——这里写常量是安全的。</p>
+     * <p>{@code getCurrentSwingDuration()} 是 <b>private</b>、也没有任何子类覆盖（javap 核过：{@code Player} /
+     * {@code LocalPlayer} 都没有），所以恒为 6——写常量是安全的。</p>
      */
     private static final float SWING_TICKS = 6.0F;
 
@@ -58,8 +57,8 @@ public final class StarSlowClient {
     /**
      * 上一次推进的墙钟毫秒。
      *
-     * <p>进度必须按<b>时间</b>涨，不能按调用次数加：这个处理器一旦某一刻被调两次（事件重发、
-     * 客户端追赶 tick 都会），按次数加就把 4 倍慢放直接砍成 2 倍。按时间算则与调用频率无关。</p>
+     * <p>进度必须按<b>时间</b>涨，不能按调用次数加：处理器某一刻被调两次（事件重发、客户端追赶 tick），
+     * 按次数加会把 4 倍慢放直接砍成 2 倍；按时间算则与调用频率无关。</p>
      */
     private static final Map<Integer, Long> LAST_MILLIS = new HashMap<>();
 
@@ -78,11 +77,10 @@ public final class StarSlowClient {
     /**
      * 正在减帧的实体，逐刻把挥砍动画往前推 1/4。
      *
-     * <p><b>为什么不直接 {@code swingTime--}</b>：原版每刻把 {@code attackAnim} 重算成
-     * {@code swingTime / duration}，那个是整数除法；我们在它之后往回拨，两者叠一起就变成
-     * 在两个整数之间来回跳，手臂、身体每刻换一个姿势——就是「抽搐」。所以这里改成自己维护一个
-     * 浮点进度、把 {@code attackAnim}/{@code oAttackAnim} 直接写死成连续值，并让
-     * {@code swingTime} 恒为 0（原版既不推进也不收尾），收尾由我们把 {@code swinging} 关掉。</p>
+     * <p><b>不能直接 {@code swingTime--}</b>：原版每刻把 {@code attackAnim} 重算成 {@code swingTime / duration}
+     * （整数除法），在它之后往回拨就是在两个整数之间来回跳，手臂每刻换一个姿势——就是「抽搐」。所以这里自己维护
+     * 浮点进度、把 {@code attackAnim}/{@code oAttackAnim} 写成连续值，并让 {@code swingTime} 恒为 0
+     * （原版既不推进也不收尾），收尾由我们关掉 {@code swinging}。</p>
      */
     public static void slowAnimations() {
         Minecraft mc = Minecraft.getInstance();
@@ -102,7 +100,7 @@ public final class StarSlowClient {
                 continue;
             }
             if (StarSlow.isExempt(living)) {
-                // 手持拔刀剑：动画交还原版，被冻住的那一刀会从 0 继续按正常速度走完
+                // 手持拔刀剑：动画交还原版，被冻住的那一刀从 0 继续按正常速度走完
                 PROGRESS.remove(id);
                 LAST_MILLIS.remove(id);
                 continue;
@@ -130,7 +128,7 @@ public final class StarSlowClient {
             }
             PROGRESS.put(id, progress);
             living.swingTime = 0;
-            // 上一帧的进度当 oAttackAnim，插值就落在两次调用之间，和调用频率无关
+            // 上一帧的进度当 oAttackAnim，插值落在两次调用之间，与调用频率无关
             living.oAttackAnim = previous;
             living.attackAnim = progress;
             // 身体转向同理只走 1/STRETCH：yBodyRotO 是这一帧开始时的角度
@@ -139,11 +137,11 @@ public final class StarSlowClient {
     }
 
     /**
-     * 玩家被减帧时，空中的那一段只走弹道：先把离地那刻的水平初速记下来，之后每刻把水平速度写回去，
-     * 输入直接被覆盖（原版空中还能用 WASD 修方向，靠的是不吃 {@code MOVEMENT_SPEED} 的 {@code flyingSpeed}）。
+     * 玩家被减帧时，空中那一段只走弹道：离地那刻记下水平初速，之后每刻把水平速度写回去，输入直接被覆盖
+     * （原版空中还能用 WASD 修方向，靠的是不吃 {@code MOVEMENT_SPEED} 的 {@code flyingSpeed}）。
      *
-     * <p>玩家的移动是客户端预测的，所以这一支只能在客户端跑——服务端每刻改写会被客户端顶回来。
-     * 生物的空中阻尼由服务端补，见 {@link StarSlow#applyAirPhysics}。</p>
+     * <p>玩家移动是客户端预测的，这一支只能在客户端跑——服务端每刻改写会被客户端顶回来。生物的空中阻尼
+     * 由服务端补，见 {@link StarSlow#applyAirPhysics}。</p>
      */
     public static void applyAirPhysics() {
         Minecraft mc = Minecraft.getInstance();
@@ -167,15 +165,14 @@ public final class StarSlowClient {
         if (left <= 0) {
             return;
         }
-        // 淡出：从满强度一路降到 30%，之后不再往下掉（用户要求「改成淡出，最小透明度 30%」）。
-        // 原来那版是「满强度撑到 80% 再收尾」，看起来是紫色贴到最后才突然消失；
-        // 这一版整段都在慢慢退，但退到 30% 就停住，所以撑得住整段时间。
+        // 淡出：从满强度一路降到 30%，之后不再往下掉（需求：淡出、最小不透明度 30%）。
+        // 旧版是「满强度撑到 80% 再收尾」，看起来是紫色贴到最后才突然消失；这版整段慢慢退，退到 30% 停住。
         float elapsed = 1.0F - Math.min(1.0F, left / (float) StarSlow.DURATION);
         float fade = 1.0F - elapsed;
         float opacity = MIN_OPACITY + (1.0F - MIN_OPACITY) * fade;
         float phase = (mc.player.tickCount + event.getPartialTick()) * 0.45F;
         float pulse = 0.94F + 0.06F * ((Mth.sin(phase) + 1.0F) * 0.5F);
-        // 呼吸不能把不透明度压到 30% 以下，否则「最小 30%」就不成立了。
+        // 呼吸不能把不透明度压到 30% 以下，否则「最小 30%」不成立。
         float strength = Math.max(MIN_OPACITY, opacity * pulse);
         int alpha = Mth.clamp((int) (strength * 255.0F), 0, 255);
         if (alpha <= 0) {

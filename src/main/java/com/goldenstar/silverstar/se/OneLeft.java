@@ -18,16 +18,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 特殊效果「唯余其一」。
+ * 特殊效果「唯余其一」，需求等级 30，击杀数用刀自带计数器（{@link ISlashBladeState#getKillCount()}）。
  *
- * <p>养刀：刀上记着的击杀数越多，挥出去的第二段越重。</p>
- * <ol>
- *   <li>每 300 杀，本体伤害的 15% 变成第二段伤害，不封顶（5400 杀即 +270%）。</li>
- *   <li>第二段在命中后单独结算，劈成两半：一半是必定 2.5 倍暴击的魔法伤害，一半是龙息伤害，都不吃护甲。</li>
- *   <li>每挥 3 刀，第 4 刀本体和第二段一起翻倍。</li>
- * </ol>
- *
- * <p>需求等级 30。击杀数用刀自带的计数器（{@link ISlashBladeState#getKillCount()}），所以换手、重进都跟着刀走。</p>
+ * <p>每 300 杀，本体伤害的 15% 转为第二段（不封顶，5400 杀即 +270%）；第二段命中后单独结算，
+ * 一半是必定 2.5 倍暴击的魔法伤害、一半是龙息伤害，都不吃护甲。每挥 3 刀，第 4 刀本体与第二段一起翻倍。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID)
 public class OneLeft extends SpecialEffect {
@@ -36,8 +30,8 @@ public class OneLeft extends SpecialEffect {
     /** 生效需求：玩家经验等级达到这个值。 */
     public static final int REQUIRED_LEVEL = 30;
     /**
-     * 传给 SpecialEffect 的需求等级要减 1。SlashBlade 判断「是否满足」用的是
-     * requestLevel &lt; 玩家等级（严格小于），传 30 的话要 31 级才变红字。传 29 才能让 30 级既生效又是红字。
+     * 传给 SpecialEffect 的需求等级减 1：SlashBlade 判的是 requestLevel &lt; 玩家等级，
+     * 传 30 要 31 级才红字，传 29 才能让 30 级既生效又红字。
      */
     private static final int TOOLTIP_REQUEST_LEVEL = REQUIRED_LEVEL - 1;
 
@@ -90,10 +84,8 @@ public class OneLeft extends SpecialEffect {
     }
 
     /**
-     * 命中：按刀的击杀数补第二段伤害，直接并进这一次结算。
-     *
-     * <p>走 {@code LivingDamageEvent}（护甲算完、扣血之前），所以本来就不吃护甲；再拆成魔法和龙息两种
-     * 伤害来源，是为了让第二段在别的 mod 的抗性、减伤判定里各走各的路，不至于被一种抗性全吃掉。</p>
+     * 命中：按刀击杀数补第二段并进本次结算（{@code LivingDamageEvent} 在护甲算完、扣血前，本就不吃护甲）；
+     * 拆成魔法与龙息两种来源，让其他 mod 的抗性各走各的路，不被一种抗性全吃掉。
      */
     @SubscribeEvent
     public static void onLivingDamage(LivingDamageEvent event) {

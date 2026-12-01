@@ -16,14 +16,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 把纯银星召唤出来的幻影剑换成星空层。
+ * 把纯银星召唤出来的幻影剑换成星空层：原版整把剑只调一次绘制（{@code renderOverridedLuminous}），
+ * 所以只有一个 Redirect 点。
  *
- * <p>原版幻影剑渲染器整把剑只调一次绘制，走 {@code renderOverridedLuminous}，
- * 所以这里只有一个 Redirect 点。是纯银星的幻影剑就换着色器，否则原样放行。</p>
- *
- * <p><b>注意处理方法不能加 static。</b>这里踩过一次坑：被注入的 {@code render(...)} 是实例方法，
- * Mixin 要求处理方法的修饰符跟它一致，写成 static 会启动崩溃并报
- * {@code 'static' modifier of handler method does not match target}。</p>
+ * <p>处理方法不能加 static：目标 {@code render(...)} 是实例方法，修饰符不一致会启动崩溃并报
+ * {@code 'static' modifier of handler method does not match target}（踩过一次）。</p>
  */
 @Mixin(SummonedSwordRenderer.class)
 public abstract class SummonedSwordRendererMixin {
@@ -56,10 +53,10 @@ public abstract class SummonedSwordRendererMixin {
                                           ResourceLocation texture, PoseStack pose,
                                           MultiBufferSource buffers, int light) {
         if (StarOverlay.active()) {
-            // 正常情况：画星空层
+            // 正常：画星空层
             StarOverlay.drawSword(stack, model, group, texture, pose, buffers, light);
         } else {
-            // 不是纯银星的幻影剑（或开着光影）：完全交给原版，颜色也归原版
+            // 不是纯银星或开着光影：整支交回原版，颜色也归原版
             BladeRenderState.renderOverridedLuminous(stack, model, group, texture, pose, buffers, light);
         }
     }

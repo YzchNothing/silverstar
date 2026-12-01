@@ -25,7 +25,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 
 /**
- * 全屏"世界变黑再恢复"。
+ * 全屏「世界变黑再恢复」。
  *
  * <p><b>逐行照搬</b>秘法涡流的 {@code SkyRipperArrowDeadEffect0Renderer#render}（作者 Luoee 已授权）：
  * 取当前画面的颜色纹理与深度纹理，用 yaw/pitch/投影矩阵和中心点重建出屏幕像素对应的世界方向，

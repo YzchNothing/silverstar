@@ -18,24 +18,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 剑技「余烬」。
- *
- * <p>向前劈一刀，刀光与伤害同一 tick 出现；命中的目标挨<b>三段龙息伤害</b>，并被点燃。</p>
- * <p>三段不是三次独立的判定，而是同一 tick 内连打三下：这样目标吃到的是一口气烧出来的灼伤，
- * 而不是三刀分开的斩击，也不会把它打飞出攻击范围。</p>
+ * 剑技「余烬」：向前劈一刀，刀光与伤害同一 tick 出现；命中目标吃三段龙息伤害并被点燃。
+ * <p>三段是同一 tick 内连打三下，不是三次独立判定：目标吃到的是一口气烧出的灼伤，
+ * 既不是三刀分开的斩击，也不会被打飞出范围。</p>
  */
 public final class Ember {
     /** 第几 tick 真正挥出去（动作取 400~488 帧，按每帧 0.6667 tick 折算，斩击落在第 36 tick 附近）。 */
     public static final long CAST_TICK = 36L;
-    /**
-     * 第几 tick 主动收招、切回待机。
-     *
-     * <p>和 {@link #CAST_TICK} 取同一个数：三道刀光的伤害结算完的那一 tick 就交还控制权，
-     * 玩家可以立刻接着挥刀或者再蓄一次余烬。早一点收，手感才不像“放完一刀被冻住”。</p>
-     *
-     * <p>为什么不更早（比如挥刀前就收）：伤害和刀光都在 {@link #CAST_TICK} 结算，
-     * 收招必须先于“下一次蓄力”的判定重新打开，所以最早只能到这个点。</p>
-     */
+    /** 主动收招、切回待机的 tick。与 {@link #CAST_TICK} 同数：三道刀光结算完就交还控制权，玩家可立刻接着挥；
+     *  更早不行，伤害与刀光都在 {@link #CAST_TICK} 结算，收招必须先于下一次蓄力的判定。 */
     public static final long END_TICK = 36L;
     /** 三段伤害合计这么多倍面板攻击力。 */
     public static final float TOTAL_DAMAGE = 1.5F;
@@ -70,20 +61,16 @@ public final class Ember {
         }
         ELAPSED.put(id, elapsed);
         if (elapsed == 1) {
-            // 动作开始那一 tick 的动静：挥刀的风声 + 一团火被抽出来的“呼”。
-            // 放在这里而不是放在出手那一 tick —— 玩家按下之后得先听见“有人在动”，
-            // 否则前面 1.8 秒的锁定会像卡住了。
+            // 动作起始 tick 的动静：风声 + 火被抽出的“呼”。放这里而非出手 tick，
+            // 否则前面 1.8 秒的锁定会像卡住。
             playSound(user, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.75F);
             playSound(user, SoundEvents.FIRECHARGE_USE, 0.7F, 0.95F);
         }
         if (elapsed == CAST_TICK) {
             strike(user);
         }
-        // 挥出去之后再留十来 tick 收势，然后主动切回待机。
-        // 为什么必须自己收：连段状态的 timeout 只有在“下一次蓄力/推进时”才会被结算；
-        // 没人来推它，状态就一直挂着、tickAction 也会一直跑，计数从头再来一遍，
-        // 于是不到两秒又劈出第二道刀光。收招越晚，“放完一刀按不出来”的空窗就越长，
-        // 所以这里紧跟着挥刀结束 —— 尾段动作由动画层自己播完，不受状态机影响。
+        // 必须自己收：连段状态的 timeout 只在下一次蓄力/推进时结算，没人推就一直挂、计数从头再来，
+        // 不到两秒又劈出一道。收招紧跟挥刀结束，尾段动作由动画层自己播完。
         if (elapsed >= END_TICK) {
             ELAPSED.remove(id);
             user.getMainHandItem().getCapability(mods.flammpfeil.slashblade.item.ItemSlashBlade.BLADESTATE)
@@ -107,8 +94,7 @@ public final class Ember {
 
         // 刀光先出：和伤害同一 tick，视觉上刀到伤到。
         spawnSlash(level, user, look);
-        // 刀光自己的动静：凋零受伤那一声（听起来像“空间被烫了一下”），
-        // 挥刀的风声已经挪到动作起始那一 tick 了，这里不再叠。
+        // 刀光动静：凋零受伤声（像空间被烫）；挥刀风声已挪到起始 tick，这里不再叠。
         level.playSound(null, user.getX() + look.x * 1.6D, user.getY() + 1.1D, user.getZ() + look.z * 1.6D,
                 SoundEvents.WITHER_HURT, SoundSource.PLAYERS, 0.75F, 0.95F);
 
@@ -127,8 +113,8 @@ public final class Ember {
             }
             for (int i = 0; i < HITS; i++) {
                 target.invulnerableTime = 0;
-                // 伤害类型仍是龙息（无视护甲），但把发起者记成玩家本人：
-                // 这样死亡讯息、经验归属、以及别家模组的"谁打的"判定都会算到玩家头上。
+                // 伤害类型仍是龙息（无视护甲），但发起者记成玩家本人：死亡讯息、经验归属、
+                // 别家模组的“谁打的”判定都会算到玩家头上。
                 target.hurt(new DamageSource(
                         level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
                                 .getHolderOrThrow(DamageTypes.DRAGON_BREATH),
@@ -145,19 +131,14 @@ public final class Ember {
                 14, 0.25D, 0.2D, 0.25D, 0.01D);
     }
 
-    /**
-     * 甩出三道刀光。
-     *
-     * <p>拔刀剑的刀光是一个真的实体（{@code EntitySlashEffect}），不是粒子：它有朝向、有滚转、会自己消失，
-     * 而且渲染时会走刀光的着色器——所以星空皮肤能直接接管它。</p>
-     */
+    /** 甩出三道刀光。刀光是真实体 {@code EntitySlashEffect}（有朝向、滚转、自会消失），
+     *  渲染走刀光着色器，星空皮肤能直接接管。 */
     private static void spawnSlash(ServerLevel level, LivingEntity user, Vec3 look) {
         float baseYaw = (float) (Math.atan2(look.x, look.z) * 180.0D / Math.PI);
         float[] rolls = {35.0F, -25.0F, 70.0F};
         double[] push = {1.2D, 1.6D, 2.0D};
-        // 刀光颜色取刀自身的颜色（和原版 doSlash 一样）。
-        // 高 8 位不是颜色，原版渲染会 & 0xFFFFFF 去掉它；我们拿它当“这是余烬的刀光”的标记，
-        // 因为颜色是同步字段、客户端读得到，而 persistentData 只在服务端。
+        // 刀光颜色取刀自身颜色（同原版 doSlash）。高 8 位不是颜色，原版渲染会 & 0xFFFFFF 去掉，
+        // 我们拿它当「余烬刀光」标记：颜色是同步字段、客户端读得到，而 persistentData 只在服务端。
         int base = FIRE;
         var bladeState = user.getMainHandItem().getCapability(
                 mods.flammpfeil.slashblade.item.ItemSlashBlade.BLADESTATE).resolve();
@@ -177,8 +158,7 @@ public final class Ember {
             slash.setDamage(0.0D);
             slash.setIsCritical(false);
             slash.setLifetime(10);
-            // 实体朝向取玩家朝向的相反数：这一步在南北方向是“原地不动”
-            //（0° 和 180° 取反还是自己），只把东西方向（±90°）翻到正确的一侧。
+            // 朝向取玩家朝向的相反数：南北方向（0°/180°）原地不动，只把东西（±90°）翻到正确一侧。
             slash.setYRot(-baseYaw);
             slash.setRotationOffset((i - 1) * 12.0F);
             slash.setRotationRoll(rolls[i]);

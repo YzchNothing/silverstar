@@ -4,9 +4,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 服务端 → 客户端：以 {@code center} 为中心播一次「世界变黑再恢复」（1 秒）。
- *
- * <p>对应秘法涡流 {@code black_world} 全屏着色器的那一下，参数照抄 sky_ripper 的命中表现。</p>
+ * 服务端 → 客户端：以 {@code center} 为中心播一次「世界变黑再恢复」（1 秒），
+ * 对应秘法涡流 {@code black_world} 全屏着色器的那一下。
  */
 public record BlackWorldPacket(Vec3 center) {
 

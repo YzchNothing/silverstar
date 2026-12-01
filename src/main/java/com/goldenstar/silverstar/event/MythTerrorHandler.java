@@ -19,29 +19,15 @@ import net.minecraftforge.registries.ForgeRegistries;
 /**
  * 「耀魂偏方三八面体 → 神秘▮▮恐怖」的兑换。
  *
- * <p>拔刀剑 1.20.1 的刀挂台不是方块，而是一个 {@link BladeStandEntity}（继承原版展示框）。
- * 它被左键攻击时会先发一个可取消的 {@link SlashBladeEvent.BladeStandAttackEvent}，
- * 事件被取消 ⇒ 台子与刀都不受伤；不取消 ⇒ 走原版展示框的受伤逻辑（刀掉出来、台子可能碎）。
- * 原版那套「耀魂物品摸刀」全挂在这个事件上（结晶换 SE、宝珠换 SA、已附魔的耀魂搬附魔），
- * 我们照同一个入口接。</p>
+ * <p>刀挂台是继承展示框的 {@link BladeStandEntity}，左键先发可取消的 {@link SlashBladeEvent.BladeStandAttackEvent}：
+ * 取消则台子与刀都不受伤，不取消则走原版受伤逻辑（刀掉出、台子可能碎）。原版「耀魂摸刀」全挂这里，照同一入口接。</p>
  *
- * <p>规则：</p>
- * <ul>
- *   <li>手持 {@code slashblade:proudsoul_trapezohedron} 左键刀挂台 ⇒ <b>一律取消攻击</b>，
- *       台子不会碎、刀不会掉（和「拿着耀魂物品摸台子不砸台子」的体感一致）。</li>
- *   <li>台上那把刀的杀敌数 ≥ {@link #REQUIRED_KILLS} ⇒ 扣掉 {@code REQUIRED_KILLS} 杀敌数、消耗 1 个三八面体、
- *       在台子位置掉一枚「神秘▮▮恐怖」。</li>
- *   <li>不足门槛 ⇒ 只取消攻击，什么都不消耗、什么都不掉。</li>
- * </ul>
+ * <p>手持 {@code slashblade:proudsoul_trapezohedron} 左键一律取消攻击；刀上杀敌数 ≥ {@link #REQUIRED_KILLS}
+ * 才扣掉 1500 杀、消耗 1 个三八面体、在台子位置掉一枚材料，不足则什么都不消耗。</p>
  *
- * <p>几个容易踩的点：</p>
- * <ul>
- *   <li>优先度用 {@link EventPriority#HIGH}：要抢在原版那几个 {@code receiveCanceled = false}
- *       的处理者（{@code BlandStandEventHandler}，文件名原样拼写）之前把它取消掉。</li>
- *   <li>三八面体用注册表查，不读 {@code SBItems} 的字段——那是 {@code @ObjectHolder} 注入的
- *       {@code null} 占位，直接引用在部分加载顺序下会拿到 null。</li>
- *   <li>创造模式不扣物品，但杀敌数照扣（杀敌数在刀上，创造也改不了「白拿」这件事，这里按常规处理）。</li>
- * </ul>
+ * <p>坑：优先度必须 {@link EventPriority#HIGH}，抢在原版 {@code BlandStandEventHandler}（{@code receiveCanceled = false}）
+ * 之前取消；三八面体走注册表查，{@code SBItems} 字段是 {@code @ObjectHolder} 注入的 null 占位；
+ * 创造模式不扣物品，但杀敌数照扣。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class MythTerrorHandler {
@@ -70,7 +56,7 @@ public final class MythTerrorHandler {
             return;
         }
 
-        // 拿了三八面体就一定不让这次攻击砸到台子：成不成都是「摸一下」。
+        // 拿了三八面体就一定取消攻击，成不成都是「摸一下」。
         event.setCanceled(true);
         if (player.level().isClientSide()) {
             return;

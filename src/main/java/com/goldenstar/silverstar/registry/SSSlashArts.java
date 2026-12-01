@@ -7,20 +7,11 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * 剑技（SA）「天堂陨落」。
+ * 剑技（SA）「天堂陨落」：SA 只决定按键切到哪个连段状态，动作在 {@link com.goldenstar.silverstar.art.ParadiseFalls}。
  *
- * <p>拔刀剑里一个剑技要做的事很少：告诉游戏“按这个键该切到哪个连段状态”。
- * 真正的动作写在那个状态里（见 {@link com.goldenstar.silverstar.art.ParadiseFalls}）。</p>
- *
- * <p>这里返回的 {@link ResourceLocation} 就是连段状态的名字，必须和 {@link SSComboStates}
- * 里登记的名字一模一样（{@code silverstar:paradise_falls}），对不上就是按了没反应。</p>
- * <p>一个剑技在拔刀剑里最多挂三个连段状态，靠<b>松手的时机</b>分流：</p>
- * <ul>
- *   <li>蓄力不足（不到充满）→ {@code Fail}，这里没给，按了没反应；</li>
- *   <li>正好在充满的那几 tick 内松手 → {@code Jackpot}，走 {@code setComboStateJust} 那一条（完美版）；</li>
- *   <li>充满之后继续按住再松手 → {@code Success}，走构造器那一条（普通版）。</li>
- * </ul>
- * <p>这正是原版「次元斩 / 完美次元斩」的做法，我们照抄成两段。</p>
+ * <p>返回的 {@link ResourceLocation} 必须与 {@link SSComboStates} 登记名一致（{@code silverstar:paradise_falls}），否则按了没反应。
+ * 一个 SA 最多挂三个状态：蓄力不足 → Fail（未给，无反应）；蓄满那几 tick 松手 → Jackpot（完美版）；
+ * 继续按住再松手 → Success（普通版）。照抄原版次元斩。</p>
  */
 public final class SSSlashArts {
     public static final DeferredRegister<SlashArts> SLASH_ARTS =
@@ -35,14 +26,8 @@ public final class SSSlashArts {
             () -> new SlashArts(entity -> new ResourceLocation(Silverstar.MODID, "ember")));
 
     /**
-     * 「一念§k星辰终焉」：第三把主刀的剑技。
-     *
-     * <p>动作直接复用 {@link SSComboStates#STAR_SHOT}（原版强化连段 {@code combo_a4_ex} 的
-     * 800~839 帧），所以不用再登记新的连段与人形动作。完美版与普通版都指向同一段——
-     * 用户要求「不区分档位，只看是否蓄满」，那就让 Jackpot 和 Success 落到同一个地方。</p>
-     *
-     * <p>妖魂消耗写死 20（{@link SlashArts#setProudSoulCost(int)}）。扣魂、魂不够扣坏刀
-     * 都由 {@code ItemSlashBlade.releaseUsing} 自己处理，我们不用管。</p>
+     * 「一念§k星辰终焉」：第三把主刀的剑技；动作复用 {@link SSComboStates#STAR_SHOT}（原版 {@code combo_a4_ex} 800~839 帧），
+     * 完美版与普通版同段（只按蓄满分流）；妖魂消耗写死 20，扣魂与刀损坏由 {@code ItemSlashBlade.releaseUsing} 处理。
      */
     public static final RegistryObject<SlashArts> YI_NIAN_ZHONG_YAN = SLASH_ARTS.register("yi_nian_zhong_yan",
             () -> {
@@ -51,14 +36,10 @@ public final class SSSlashArts {
                 return arts;
             });
 
-    /** 放出「终幕」要求的蓄力时长：3 秒 = 60 刻（拔刀剑自身蓄满只要 9 刻，这里是我们加的额外门槛）。 */
+    /** 终幕要求蓄力 3 秒 = 60 刻（拔刀剑自身蓄满只需 9 刻，这是额外门槛）。 */
     public static final int HOLD_TICKS_FOR_END = 60;
 
-    /**
-     * 只为了显示名：「§k」在 1.20 的 Component 里不生效（那是 1.12 以前的写法），
-     * 要乱码效果得给那两个字打 {@code obfuscated} 样式，所以覆盖 {@code getDescription()}。
-     * 拔刀剑的刀提示就是拿这个方法渲染剑技名的（{@code slashblade.tooltip.slash_art}）。
-     */
+    /** 只覆盖 {@code getDescription()}：1.20 的 Component 不认「§k」，乱码要给中间两字打 {@code obfuscated}；语言 key 需与 SSBladeTooltip 同形。 */
     public static final class YiNianZhongYan extends SlashArts {
 
         public YiNianZhongYan(java.util.function.Function<net.minecraft.world.entity.LivingEntity,
@@ -67,16 +48,9 @@ public final class SSSlashArts {
         }
 
         /**
-         * 施放时二选一：
-         * <ul>
-         *   <li>刀够格（杀敌数 ≥ 3 万 且 精炼数 ≥ 500）、不在冷却里、<b>而且这一发蓄了 3 秒以上</b>
-         *       → 走「终幕」那一段；</li>
-         *   <li>其余情况（没达标 / 冷却中 / 蓄得不够久）→ 还是普通星击。</li>
-         * </ul>
+         * 施放分流：刀达标（杀敌 ≥ 3 万 且 精炼 ≥ 500）、不在冷却、蓄力 ≥ 3 秒走「终幕」，否则走普通星击。
          *
-         * <p>蓄力时长怎么算：拔刀剑的 {@code releaseUsing} 里 {@code elapsed = getUseDuration(stack) - timeLeft}，
-         * 而 {@code timeLeft} 就是松手那一刻 {@code player.getUseItemRemainingTicks()}——
-         * 所以这里用同一个算式就能拿到"按了多久"，不用自己另外计数。</p>
+         * <p>蓄力 = {@code getUseDuration(stack) - timeLeft}，timeLeft 即松手时 {@code getUseItemRemainingTicks()}，无需另计。</p>
          */
         @Override
         public ResourceLocation doArts(SlashArts.ArtsType type, net.minecraft.world.entity.LivingEntity user) {
@@ -97,9 +71,7 @@ public final class SSSlashArts {
 
         @Override
         public net.minecraft.network.chat.Component getDescription() {
-            // 名字拆三段拼：中间那段乱码（原作就是这么写的），三段都进语言文件，
-            // 拼起来的整串另有一条 key（slash_art.silverstar.yi_nian_zhong_yan），
-            // SSBladeTooltip 靠那条找「剑技那一行」，所以两处必须保持同形。
+            // 名字拆三段：中间乱码；拼起来的整串另有 key（slash_art.silverstar.yi_nian_zhong_yan），SSBladeTooltip 靠它找剑技行，两处必须同形。
             return net.minecraft.network.chat.Component.translatable("slash_art.silverstar.yi_nian_zhong_yan.prefix")
                     .append(net.minecraft.network.chat.Component
                             .translatable("slash_art.silverstar.yi_nian_zhong_yan.middle")

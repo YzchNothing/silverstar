@@ -13,13 +13,11 @@ import net.minecraft.world.inventory.InventoryMenu;
  * 星陨的两个渲染类型，1:1 照抄秘法涡流的 {@code ModRenderType.nebula_bow_trail_low} 与
  * {@code ModRenderType.CUBE}（作者 Luoee 已授权）。
  *
- * <p>照抄的依据是反编译原文（{@code D:\GoldenStar\_decomp\out3\...\Content\ModRenderType.java}），
- * 再按「声明顺序对齐」的办法把 SRG 名翻成官方名（拼字母那套是错的，会得出
- * POSITION_COLOR_TEX_LIGHTMAP 这种错答案）：</p>
+ * <p>照抄依据是反编译原文（{@code D:\GoldenStar\_decomp\out3\...\Content\ModRenderType.java}），
+ * 再按「声明顺序对齐」把 SRG 名翻成官方名（拼字母那套是错的，会得出 POSITION_COLOR_TEX_LIGHTMAP 这种错答案）：</p>
  *
  * <ul>
- *   <li>{@code f_166851_} = {@code POSITION_COLOR_NORMAL} —— 顶点只有 pos + color + normal，
- *       没有 UV、没有 uv2。</li>
+ *   <li>{@code f_166851_} = {@code POSITION_COLOR_NORMAL}——顶点只有 pos + color + normal，没有 UV、没有 uv2。</li>
  *   <li>{@code f_110113_/f_110152_/f_110137_/f_110110_/f_110114_} =
  *       {@code LEQUAL_DEPTH_TEST / LIGHTMAP / GLINT_TRANSPARENCY / NO_CULL / COLOR_DEPTH_WRITE}。</li>
  *   <li>{@code f_173091_/f_110115_/f_110136_} =
@@ -27,9 +25,8 @@ import net.minecraft.world.inventory.InventoryMenu;
  *   <li>{@code InventoryMenu.f_39692_} = {@code BLOCK_ATLAS}。</li>
  * </ul>
  *
- * <p>这些 shard 常量在 vanilla 里都是 {@code protected static}，外部包拿不到，
- * 所以这里按同样的参数自己 new 一份（GLINT = SRC_COLOR,ONE / ZERO,ONE；
- * LIGHTNING = SRC_ALPHA,ONE）。</p>
+ * <p>这些 shard 常量在 vanilla 里都是 {@code protected static}，外部包拿不到，所以这里按同样参数自己 new
+ * 一份（GLINT = SRC_COLOR,ONE / ZERO,ONE；LIGHTNING = SRC_ALPHA,ONE）。</p>
  */
 public final class StarMeteorRenderTypes {
 

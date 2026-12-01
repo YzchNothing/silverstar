@@ -17,7 +17,7 @@ import org.joml.Vector3f;
 /**
  * 照搬 ArcaneVortex 的 VanShFantasyRenderer（1:1 移植，仅改类名与包名）。
  * 关键点：整份绘制只用一个顶点消费者 RenderType.lightning()（POSITION_COLOR / QUADS / 加法混合 / 不剔除），
- * 所有面都是四边形（renderQuad 每次写 4 个三角形、共 12 个顶点）。
+ * 所有面都是四边形（renderQuad 把每个四边形正反各写一遍，共 4 个 quad、16 个顶点）。
  */
 public class StarBurstRenderer extends EntityRenderer<StarBurstEntity> {
     private static final Vector3f ROYAL_PURPLE = new Vector3f(0.4F, 0.2F, 0.8F);
@@ -292,7 +292,7 @@ public class StarBurstRenderer extends EntityRenderer<StarBurstEntity> {
         }
     }
 
-    /** 与原作一致：每个四边形写 4 个三角形（正反各两面），共 16 个顶点。 */
+    /** 与原作一致：每个四边形正反各写一遍（a-b-c、a-c-d 及其反绕向），共 4 个 quad、16 个顶点。 */
     private void renderQuad(VertexConsumer consumer, Matrix4f matrix, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
                             Vector3f color, float alpha) {
         addVertex(consumer, matrix, a, color, alpha);

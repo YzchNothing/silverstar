@@ -7,13 +7,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 星陨用的拖尾记账：一串轨迹点，头点永远跟着实体，尾巴按最大间距往后拉。
- *
- * <p>照抄秘法涡流 {@code NebulaBowArrowLow.updateTrail()} 的两条规矩：
- * 头点直接写成实体位置；其余每个点如果离前一个点超过 {@code spacing}，就沿方向收回到
- * {@code spacing} 处。所以“轨迹看起来有多长”只取决于飞了多远，跟帧率无关。</p>
- *
- * <p>主箭和雨点共用这一份实现，分别给 1.5 与 0.75 的间距（原作就是这两个数）。</p>
+ * 星陨的拖尾记账：一串轨迹点，头点永远跟着实体，其余点按最大间距往后拉。
+ * <p>照抄秘法涡流 {@code NebulaBowArrowLow.updateTrail()} 两条规矩：头点直接写实体位置；其余点离前一点
+ * 超过 {@code spacing} 就沿方向收回到 {@code spacing} 处——轨迹长短只取决于飞了多远，与帧率无关。</p>
+ * <p>主箭与雨点共用，间距分别是 1.5 与 0.75（原作数值）。</p>
  */
 public final class MeteorTrail {
 
@@ -69,13 +66,9 @@ public final class MeteorTrail {
         }
     }
 
-    /**
-     * 消散时的记账：头点冻住不动，其余点一点点往头点收拢，整条带子像被吸回去。
-     *
-     * <p>照抄秘法涡流 {@code NebulaBowArrowLow.updateTrail()} 的 dying 分支：从尾巴往前，
-     * {@code t = min(progress + 序号比例 * 0.5, 1)}，每个点朝前一个点挪 {@code t * 0.3}，
-     * 挪完再按最大间距钳一次。</p>
-     */
+    /** 消散记账：头点冻住，其余点从尾巴往前收拢。
+     *  照抄 {@code NebulaBowArrowLow.updateTrail()} 的 dying 分支：{@code t = min(progress + 序号比例 * 0.5, 1)}，
+     *  每点朝前一个点挪 {@code t * 0.3}，再按最大间距钳一次。 */
     public void updateDying(Vec3 head, float progress) {
         if (!this.initialized) {
             return;

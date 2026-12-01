@@ -15,17 +15,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 特殊效果「星蚀」。
+ * 特殊效果「星蚀」，需求等级 20。
  *
- * <p>给敌人打标记，标记会累积、会引爆、会传染：</p>
- * <ol>
- *   <li>每次命中给目标叠一层「星痕」（最多 5 层）。</li>
- *   <li>每层给这一击加攻击力 4% 的额外伤害。</li>
- *   <li>同一目标连着命中 5 次触发「蚀爆」，打一笔无来源的魔法伤害，数值取「目标血上限 15%」与「面板攻击力」的较大者，然后清零。</li>
- *   <li>带星痕的目标死亡时，按 层数 × 它自己最大生命 8% 在 4 格内炸开，并把一半层数传给周围的人。</li>
- * </ol>
- *
- * <p>需求等级 20。额外伤害走 {@code LivingDamageEvent}，直接并进这一次打击，不明显多跳一次数字。</p>
+ * <p>每次命中叠一层「星痕」（最多 5 层），每层给这一击加攻击力 4%；同一目标连续命中 5 次触发「蚀爆」，
+ * 打一笔无来源魔法伤害（取目标血上限 15% 与面板攻击力较大者）后清零。带星痕目标死亡时按
+ * 层数 × 其最大生命 8% 在 4 格内炸开，并把一半层数传给周围目标。额外伤害并进本次打击，不多跳数字。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID)
 public class StarEclipse extends SpecialEffect {
@@ -45,7 +39,7 @@ public class StarEclipse extends SpecialEffect {
     private static final double DAMAGE_PER_SCAR = 0.04D;
     /** 连击多少次触发蚀爆。 */
     private static final int BURST_CHAIN = 5;
-    /** 蚀爆除以攻击力为基数外，还可以取目标血上限的比例，两者取大。 */
+    /** 蚀爆基数的另一种取法：目标血上限比例，与攻击力取大。 */
     private static final double BURST_HEALTH_PERCENT = 0.15D;
     /** 死亡爆炸半径（格）。 */
     private static final double DEATH_RADIUS = 4.0D;
@@ -68,7 +62,7 @@ public class StarEclipse extends SpecialEffect {
         if (!(event.getSource().getEntity() instanceof Player player)) {
             return;
         }
-        // 只认真正的近战劈砍，避开我们自己追加的火焰/魔法收尾再触发一次叠层。
+        // 只认近战劈砍，避开我们自己追加的火焰/魔法收尾再叠层。
         if (!event.getSource().is(DamageTypes.PLAYER_ATTACK)) {
             return;
         }
@@ -86,9 +80,8 @@ public class StarEclipse extends SpecialEffect {
         if (chain >= BURST_CHAIN) {
             data.putInt(CHAIN_KEY, 0);
             data.putInt(SCAR_KEY, 0);
-            // 蚀爆单独打一笔无来源的魔法伤害：不吃护甲，也不记在谁头上（击杀、死亡爆炸都不认它）。
-            // 基数取「目标血上限 15%」与「面板攻击力」里大的那个：小怪按攻击力、厚血目标按血上限，
-            // 这样整合包后期怪物血量膨胀时它也跟着膨胀，不会缩成一个添头。
+            // 蚀爆打无来源魔法伤害：不吃护甲、不记击杀；基数取「目标血上限 15%」与「面板攻击力」较大者，
+            // 血量膨胀的整合包怪也能跟上，不会缩成添头。
             double burst = Math.max(target.getMaxHealth() * BURST_HEALTH_PERCENT, attack);
             OneLeft.dealDamage(target, target.damageSources().magic(), (float) burst);
             return;

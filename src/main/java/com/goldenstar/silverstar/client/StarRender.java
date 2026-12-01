@@ -22,15 +22,11 @@ import java.util.Map;
 /**
  * 每把刀自己的「星空调色板」：这一刀该染成什么样的星空。
  *
- * <p>分工是两半的：</p>
- * <ul>
- *   <li>{@link StarSlot} 与 {@link StarShaders} 管<b>怎么染</b>——槽位用哪份程序、几层、多大、加色还是实色、
- *       基础色调与亮度。这部分是机制，写死在代码里，对每把刀都一样。</li>
- *   <li>本类管<b>染成什么色</b>——底色三条正弦曲线的中心与振幅、星点的基色与抖动范围，
- *       以及可以按槽位覆盖的乘色/亮度。这部分是素材参数，从刀自己的 json 读。</li>
- * </ul>
+ * <p>分工两半：{@link StarSlot} / {@link StarShaders} 管<b>怎么染</b>（槽位用哪份程序、几层、多大、
+ * 加色还是实色、基础色调与亮度，写死在代码里，对每把刀一样）；本类管<b>染成什么色</b>
+ * （底色三条正弦曲线的中心与振幅、星点基色与抖动范围、按槽位覆盖的乘色/亮度，从刀自己的 json 读）。</p>
  *
- * <p>于是加一把新刀、或者给一把刀换配色，只需要改它的 define 文件，一行渲染代码都不用碰。</p>
+ * <p>加刀或换配色只改 define 文件，一行渲染代码都不用碰。</p>
  *
  * <pre>
  * "render": {
@@ -51,14 +47,14 @@ import java.util.Map;
  */
 public final class StarRender {
 
-    /** 纯银星那套底色：青 ↔ 深蓝地循环。 */
+    /** 纯银星底色：青 ↔ 深蓝循环。 */
     public static final float[] SILVER_BG_BASE = {0.10F, 0.225F, 0.30F};
     public static final float[] SILVER_BG_AMP = {0.00F, 0.075F, 0.05F};
     public static final float[] SILVER_BG_PHASE = {0.0F, 0.0F, 1.5707964F};
     public static final float[] SILVER_STAR_BASE = {0.40F, 0.60F, 0.70F};
     public static final float[] SILVER_STAR_JITTER = {0.30F, 0.40F, 0.30F};
 
-    /** 金色星那套底色：暖金 ↔ 暗赤地循环。 */
+    /** 金色星底色：暖金 ↔ 暗赤循环。 */
     public static final float[] GOLD_BG_BASE = {0.42F, 0.26F, 0.09F};
     public static final float[] GOLD_BG_AMP = {0.06F, 0.05F, 0.02F};
     public static final float[] GOLD_BG_PHASE = {0.0F, 1.5707964F, 1.2F};
@@ -82,9 +78,8 @@ public final class StarRender {
     /** 刀光用哪一份片元程序（{@link StarShaders#ARC_CONTENT} 里的名字），默认 {@code cosmic_arc}。 */
     private final String arc;
     /**
-     * 刀身（刃）怎么上星空：{@code mask} = 按 UV 切两张贴图（散华系模型）、
-     * {@code group} = 整组上星空、不切图（枯石系模型：刃与鞘共用贴图像素，切了会误伤鞘）、
-     * {@code none} = 刀身不替换。
+     * 刀身（刃）怎么上星空：{@code mask} 按 UV 切两张贴图（散华系模型）；{@code group} 整组上星空不切图
+     * （枯石系模型刃与鞘共用贴图像素，切了会误伤鞘）；{@code none} 刀身不替换。
      */
     private final String bladeMode;
 
@@ -111,11 +106,12 @@ public final class StarRender {
         this.bladeMode = bladeMode == null || bladeMode.isEmpty() ? "mask" : bladeMode.toLowerCase(java.util.Locale.ROOT);
     }
 
-    /** 刀身怎么上星空：{@code mask} / {@code group} / {@code none}，见字段注释。 */
+    /** 配色族：{@code silver} / {@code gold} / …，来自 {@code star.json} 的 {@code family}。 */
     public String family() {
         return family;
     }
 
+    /** 刀身怎么上星空：{@code mask} / {@code group} / {@code none}，见字段注释。 */
     public String bladeMode() {
         return bladeMode;
     }
@@ -136,9 +132,9 @@ public final class StarRender {
     }
 
     /**
-     * 其它槽位（幻影剑 / 风线 / 斩击波 / 锁定环）用哪一份片元程序；null = 用该槽位自己的默认程序。
+     * 其它槽位（幻影剑 / 风线 / 斩击波 / 锁定环）用哪份片元程序；null = 用该槽位自己的默认程序。
      *
-     * <p>刀光单独走 {@link #arc()}，因为它的默认值历来是 {@code cosmic_arc}，与槽位程序不同名。</p>
+     * <p>刀光单独走 {@link #arc()}：它的默认值历来是 {@code cosmic_arc}，与槽位程序不同名。</p>
      */
     public String content(StarSlot slot) {
         return slotContent.get(slot);
@@ -150,12 +146,12 @@ public final class StarRender {
         return blade;
     }
 
-    /** 这把刀属于哪一族（只用来认身份，颜色已经不看它了）。 */
+    /** 属于哪一族，只用来认身份；颜色不看它。 */
     public boolean gold() {
         return "gold".equals(family);
     }
 
-    /** 该槽位的乘色：json 里点了名就用点名的，否则用全局乘色（再乘上槽位自己的基调）。 */
+    /** 该槽位乘色：json 点名就用点名的，否则全局乘色 × 槽位基调。 */
     public float[] tint(StarSlot slot) {
         float[] override = slotTints.get(slot);
         if (override != null) {
@@ -165,7 +161,7 @@ public final class StarRender {
         return new float[]{base[0] * tint[0], base[1] * tint[1], base[2] * tint[2]};
     }
 
-    /** 该槽位的亮度：json 里点过名就用点名的，否则槽位基调 × 全局亮度。 */
+    /** 该槽位亮度：json 点过名就用点名的，否则槽位基调 × 全局亮度。 */
     public float brightness(StarSlot slot) {
         Float override = slotBrightness.get(slot);
         if (override != null) {
@@ -194,7 +190,7 @@ public final class StarRender {
         return starJitter;
     }
 
-    /** 风纹要不要被它自己那道颜色再染一遍（纯银星要，金色量整片统一暖金，不要）。 */
+    /** 风纹要不要被它自己的颜色再染一遍；金色整片统一暖金，不要。 */
     public boolean laneWind() {
         return laneWind;
     }
@@ -204,7 +200,7 @@ public final class StarRender {
     /** 每把刀定义里的 star_render，按刀名（如 {@code silverstar:golden_star}）索引。 */
     private static final Map<ResourceLocation, StarRender> BY_BLADE = new HashMap<>();
 
-    /** 资源刚载入时还没有表（主界面之前），这里放兜底，保证任何时候都有答案。 */
+    /** 资源未载入时（主界面之前）表还是空的，用这份兜底。 */
     public static final StarRender FALLBACK_SILVER = new StarRender(
             new ResourceLocation(Silverstar.MODID, "silver_star"), "silver",
             new float[]{1.0F, 1.0F, 1.0F}, 1.0F,
@@ -324,8 +320,7 @@ public final class StarRender {
                             if (override.has("brightness")) {
                                 slotBrightness.put(slot, override.get("brightness").getAsFloat());
                             }
-                            // 想让某个槽位换一份片元（比如斩击波用水纹）就写 content；
-                            // 不写就是该槽位自己的默认程序，行为和以前完全一样。
+                            // 槽位换片元（比如斩击波用水纹）就写 content；不写就用该槽位自己的默认程序。
                             if (override.has("content")) {
                                 slotContent.put(slot, override.get("content").getAsString());
                             }
@@ -335,7 +330,7 @@ public final class StarRender {
                     boolean laneWind = !star.has("lane_wind") || star.get("lane_wind").getAsBoolean();
     String bladeMode = star.has("blade_mode") ? star.get("blade_mode").getAsString() : "mask";
 
-                    // 刀光用哪一份片元程序：不写就用原来那份（cosmic_arc，彩虹史莱姆）。
+                    // 刀光用哪份片元程序；不写就是 cosmic_arc（彩虹史莱姆）。
                     String arc = star.has("arc") ? star.get("arc").getAsString() : "cosmic_arc";
 
                     // 文件名就是刀名：named_blades/<name>.json
@@ -346,7 +341,7 @@ public final class StarRender {
                             bgBase, bgAmp, bgPhase, starBase, starJitter,
                             slotTints, slotBrightness, slotContent, laneWind, arc, bladeMode));
                 } catch (Exception ignored) {
-                    // 单个文件坏了不该拖垮整个资源重载，跳过它，用兜底值。
+                    // 单个文件坏了不该拖垮整个资源重载：跳过它，用兜底值。
                 }
             }
             return found;

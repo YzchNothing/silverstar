@@ -10,17 +10,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 把本模组的物品塞进创造模式标签页。
+ * 把本模组物品塞进创造标签页：{@code DeferredRegister} 只管「物品存在」，不进标签页就翻不到
+ * （搜索页列的是各标签页内容，不是注册表全集），看起来像被藏了。
  *
- * <p>为什么必须有这个类：{@code DeferredRegister} 只负责「物品存在」，<b>不负责它在创造栏里出现</b>。
- * 物品不进任何标签页，创造模式里就翻不到（搜索页列的是各标签页的内容，不是注册表全集），
- * 看起来像被藏了。</p>
- *
- * <p>放的是拔刀剑自己的那页（{@code slashblade:slashblade}，由 {@code SlashBladeCreativeGroup} 注册），
- * 不另外开我们自己的页——我们所有东西都是给刀用的零件，和耀魂系材料放在一起最顺手。</p>
- *
- * <p>{@link BuildCreativeModeTabContentsEvent} 是<b>模组总线</b>（{@code Bus.MOD}）的事件，
- * 挂到 Forge 总线上会抛 {@code IllegalArgumentException}。</p>
+ * <p>放进拔刀剑那页（{@code slashblade:slashblade}，由 {@code SlashBladeCreativeGroup} 注册），不另开页。
+ * {@link BuildCreativeModeTabContentsEvent} 是模组总线（{@code Bus.MOD}）事件，挂 Forge 总线会抛 {@code IllegalArgumentException}。</p>
  */
 @Mod.EventBusSubscriber(modid = Silverstar.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SSCreativeTabs {
@@ -38,5 +32,6 @@ public final class SSCreativeTabs {
         }
         event.accept(SSItems.FORGE_STONE);
         event.accept(SSItems.MYTH_TERROR);
+        event.accept(SSItems.REVENANT_WILL);
     }
 }

@@ -1,18 +1,13 @@
 package com.goldenstar.silverstar.mixin;
 
 /**
- * 拔刀剑 1.1.23 里被 mixin 盯上的那几个方法"长什么样"（JVM 方法描述符）。
+ * 拔刀剑 1.1.23 里被 mixin 盯上的那几个方法的 JVM 方法描述符。
  *
- * <p>Mixin 靠这些字符串精确定位方法和调用点。写成常量集中在这里，是因为以前每个 mixin
- * 各抄一份，同一个描述符最多抄了 3 遍——拔刀剑一旦改签名，漏改的那一份<b>不会报错</b>，
- * 只在日志里留一行 WARN，那一路渲染就悄悄失效了。现在只留一处，改一次全中。</p>
+ * <p>Mixin 靠这些字符串精确定位方法与调用点。集中放一处是因为以前每个 mixin 各抄一份（最多抄 3 遍），
+ * 拔刀剑改签名时漏改的那份不报错、只在日志留一行 WARN，那一路渲染悄悄失效。</p>
  *
- * <p>注意：注解属性要求编译期常量，所以这里只做字符串拼接，不做运行期拼装。
- * 各 mixin 里的 {@code render(...)} 仍把实体类型写在自己文件里（看得见更直观），
- * 只把后面那截公共尾巴引自 {@link #RENDER_REST}。</p>
- *
- * <p>升级拔刀剑版本后要核对的就三件事：这五个方法还在不在、参数顺序变没变、
- * {@code mods.toml} 里的版本上限要不要跟进。</p>
+ * <p>注解属性要求编译期常量，所以只做字符串拼接，不做运行期拼装。升级拔刀剑后核对三件事：
+ * 这五个方法还在不在、参数顺序变没变、{@code mods.toml} 的版本上限要不要跟进。</p>
  */
 public final class SSDescriptors {
     private SSDescriptors() {
@@ -27,8 +22,7 @@ public final class SSDescriptors {
             "Lmods/flammpfeil/slashblade/client/renderer/model/obj/WavefrontObject;";
 
     /**
-     * 各个渲染器 {@code render(...)} 里"实体参数之后"的那一段尾巴：
-     * 两个 float（实体朝向、帧插值）、位姿栈、顶点缓冲、光照值。
+     * 各渲染器 {@code render(...)} 里实体参数之后那段尾巴：两个 float（实体朝向、帧插值）、位姿栈、顶点缓冲、光照值。
      */
     public static final String RENDER_REST =
             "FF"
@@ -37,8 +31,7 @@ public final class SSDescriptors {
             + "I)V";
 
     /**
-     * {@code BladeRenderState.renderOverrided*} 系列里，
-     * 从 {@code String group} 开始到方法结尾的那一段。
+     * {@code renderOverrided*} 系列里从 {@code String group} 开始到方法结尾的那一段。
      */
     private static final String OVERRIDED_REST =
             "Ljava/lang/String;"

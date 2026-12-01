@@ -15,7 +15,7 @@ authors="${mod_authors}"
 issueTrackerURL="https://github.com/YzchNothing/silverstar/issues"
 displayURL="https://github.com/YzchNothing/silverstar"
 # credits 只写"用了谁的什么"，不接受长篇大论，MOD 列表那一栏放不下。
-credits="特别鸣谢开发者 Luoee（洛谔谔）对本mod渲染部分的大力支持，含 'Star Item' 资源包与秘法涡流着色器：https://www.curseforge.com/minecraft/mc-mods/arcane-vortex . Model: SlashBlade official sange.obj, used with permission from the SlashBlade team. Reference: Re-Avaritia (MIT)."
+credits="特别鸣谢：涡流秘法作者 洛谔谔 对本mod渲染部分的代码支持（https://www.curseforge.com/minecraft/mc-mods/arcane-vortex）。 Model: SlashBlade official sange.obj, used with permission from the SlashBlade team. Blade 'kirisaya' from SJAP_Resharpened. Reference: Re-Avaritia (MIT)."
 
 [[dependencies.${mod_id}]]
 modId="forge"
