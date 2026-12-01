@@ -33,7 +33,7 @@ Minecraft **1.20.1 · Forge** 的拔刀剑（SlashBlade: Resharped）附属 mod�
 ## 授权与致谢
 
 - **SlashBlade: Resharped** — 玩法全部寄宿于它；模型通过 `render.model` 引用它自带的 `sange.obj`，本 mod 的 jar 内不含其美术文件。模型使用**已获拔刀剑制作团队授权**，仅限拔刀剑附属使用。
-- **SJAP** — 配方里的「死念」「豆腐『金刚』」出自它。
+- **SJAP（拔刀剑日系附属包）** — 纯银星配方里那把 `slashblade_addon:kirisaya`「无神「无刃」」出自它。
 - **特别鸣谢**：涡流秘法作者 洛谔谔 对本 mod 渲染部分的代码支持。
 - **星域底图参考** — **Re-Avaritia**（MIT）。
 
